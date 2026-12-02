@@ -80,7 +80,7 @@ export function AttendanceCard({
       {/* Subject, Course & Section */}
       <View style={styles.row}>
         <Ionicons name="book-outline" size={16} color={Colors.leafGreen} />
-        <Text style={styles.subjectText}>{subject || 'CS101'}</Text>
+        <Text style={styles.subjectText}>{subject || '—'}</Text>
       </View>
       <View style={styles.row}>
         <Ionicons name="school-outline" size={16} color={Colors.olive} />
