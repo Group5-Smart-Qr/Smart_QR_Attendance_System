@@ -14,7 +14,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -107,11 +106,11 @@ export default function AttendanceResultScreen() {
 
         {/* Attendance Card — student info + subject + time + date */}
         <AttendanceCard
-          studentName={params.studentName || 'Juan Dela Cruz'}
-          studentId={params.studentId || '2024-00123'}
-          course={params.course || 'BS Information Technology'}
-          section={params.section || 'IT-3A'}
-          subject={params.subject || 'CS101'}
+          studentName={params.studentName || 'Student'}
+          studentId={params.studentId || '—'}
+          course={params.course || '—'}
+          section={params.section || '—'}
+          subject={params.subject || '—'}
           status={status}
           timestamp={timestamp}
           date={date}
