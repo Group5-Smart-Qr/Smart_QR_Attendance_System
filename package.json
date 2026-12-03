@@ -6,6 +6,7 @@
     "@expo/ui": "~57.0.20",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@reduxjs/toolkit": "^2.16.0",
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~57.0.25",
     "expo-camera": "~57.0.5",
@@ -32,7 +33,9 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.10.1"
+    "react-native-worklets": "0.10.1",
+    "react-redux": "^9.3.1",
+    "redux-saga": "^1.6.0"
   },
   "devDependencies": {
     "@expo/ngrok": "^4.1.3",
