@@ -2,20 +2,24 @@
 // GROUP 5 – Smart QR Attendance System
 // Screen: Attendance History (history.tsx)
 // Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
-// Role: ZINOEL — History & Data Developer
-// Features: List records, Filter by status, Redux + Supabase state
+// Role: ZINOEL & JANINE — History & CRUD Feature Screen
+// Features: List records, Filter by status, Add/Edit/Delete/Clear via Redux + Supabase
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -27,20 +31,43 @@ import { StatusMessage } from '@/components/StatusMessage';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import {
   clearAttendanceRequest,
+  createAttendanceRequest,
+  deleteAttendanceRequest,
   fetchAttendanceRequest,
+  updateAttendanceRequest,
 } from '@/store/attendanceSlice';
 import { AppDispatch, RootState } from '@/store/store';
 import { AttendanceRecord, AttendanceStatus } from '@/types/attendance';
 
 type FilterType = 'all' | AttendanceStatus;
 
+const STATUS_OPTIONS: AttendanceStatus[] = ['present', 'late', 'absent'];
+
+const STATUS_COLOR: Record<AttendanceStatus, string> = {
+  present: Colors.present,
+  late: Colors.late,
+  absent: Colors.absent,
+};
+
 export default function HistoryScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const { records, stats, loading, error } = useSelector(
     (state: RootState) => state.attendance
   );
+  const profile = useSelector((state: RootState) => state.auth.profile);
+
+  const { studentName, studentId, course, section } = useLocalSearchParams<{
+    studentName?: string;
+    studentId?: string;
+    course?: string;
+    section?: string;
+  }>();
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
+  const [subjectInput, setSubjectInput] = useState('');
+  const [statusInput, setStatusInput] = useState<AttendanceStatus>('present');
 
   useEffect(() => {
     dispatch(fetchAttendanceRequest());
@@ -50,6 +77,65 @@ export default function HistoryScreen() {
     if (activeFilter === 'all') return records;
     return records.filter((item) => item.status === activeFilter);
   }, [records, activeFilter]);
+
+  function openAddModal() {
+    setEditingRecord(null);
+    setSubjectInput('');
+    setStatusInput('present');
+    setModalVisible(true);
+  }
+
+  function openEditModal(record: AttendanceRecord) {
+    setEditingRecord(record);
+    setSubjectInput(record.subject);
+    setStatusInput(record.status);
+    setModalVisible(true);
+  }
+
+  function handleSaveRecord() {
+    const trimmedSubject = subjectInput.trim();
+    if (!trimmedSubject) {
+      Alert.alert('Validation', 'Please enter a subject code or name.');
+      return;
+    }
+
+    if (editingRecord) {
+      dispatch(
+        updateAttendanceRequest({
+          id: editingRecord.id,
+          updates: { subject: trimmedSubject, status: statusInput },
+        })
+      );
+    } else {
+      dispatch(
+        createAttendanceRequest({
+          studentId: profile?.studentId || studentId || 'N/A',
+          studentName: profile?.studentName || studentName || 'Student',
+          course: profile?.course || course || 'BS Information Technology',
+          section: profile?.section || section || 'IT-3A',
+          subject: trimmedSubject,
+          status: statusInput,
+        })
+      );
+    }
+
+    setModalVisible(false);
+  }
+
+  function handleDeleteRecord(record: AttendanceRecord) {
+    Alert.alert(
+      'Delete Record',
+      `Delete attendance for "${record.subject}" on ${record.date}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => dispatch(deleteAttendanceRequest(record.id)),
+        },
+      ]
+    );
+  }
 
   function handleClearAll() {
     if (records.length === 0) {
@@ -72,16 +158,40 @@ export default function HistoryScreen() {
   }
 
   const renderItem = ({ item }: { item: AttendanceRecord }) => (
-    <AttendanceCard
-      studentName={item.studentName}
-      studentId={item.studentId}
-      course={item.course}
-      section={item.section}
-      subject={item.subject || 'CS101'}
-      status={item.status}
-      timestamp={item.time}
-      date={item.date}
-    />
+    <View style={styles.recordGroup}>
+      <AttendanceCard
+        studentName={item.studentName}
+        studentId={item.studentId}
+        course={item.course}
+        section={item.section}
+        subject={item.subject || 'CS101'}
+        status={item.status}
+        timestamp={item.time}
+        date={item.date}
+      />
+
+      <View style={styles.actionRow}>
+        <TouchableOpacity
+          style={styles.editBtn}
+          onPress={() => openEditModal(item)}
+          activeOpacity={0.75}
+          disabled={loading}
+        >
+          <Ionicons name="create-outline" size={16} color={Colors.darkGreen} />
+          <Text style={styles.editBtnText}>Edit</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={() => handleDeleteRecord(item)}
+          activeOpacity={0.75}
+          disabled={loading}
+        >
+          <Ionicons name="trash-outline" size={16} color={Colors.absent} />
+          <Text style={styles.deleteBtnText}>Delete</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 
   return (
@@ -105,14 +215,25 @@ export default function HistoryScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.circleBtn}
-          onPress={handleClearAll}
-          activeOpacity={0.7}
-          disabled={loading}
-        >
-          <Ionicons name="trash-outline" size={20} color={Colors.absent} />
-        </TouchableOpacity>
+        <View style={styles.topBarActions}>
+          <TouchableOpacity
+            style={styles.circleBtn}
+            onPress={openAddModal}
+            activeOpacity={0.7}
+            disabled={loading}
+          >
+            <Ionicons name="add" size={22} color={Colors.darkGreen} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.circleBtn}
+            onPress={handleClearAll}
+            activeOpacity={0.7}
+            disabled={loading}
+          >
+            <Ionicons name="trash-outline" size={20} color={Colors.absent} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* ── Overview Summary Row ── */}
@@ -170,7 +291,7 @@ export default function HistoryScreen() {
           <Text style={styles.emptyTitle}>No Records Found</Text>
           <Text style={styles.emptySubtitle}>
             {activeFilter === 'all'
-              ? 'You have not marked any attendance yet. Scan a classroom QR code to log attendance.'
+              ? 'You have not marked any attendance yet. Scan a classroom QR code or tap + to add one.'
               : `No attendance entries found with status "${activeFilter}".`}
           </Text>
         </View>
@@ -183,6 +304,86 @@ export default function HistoryScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* ── Add / Edit Attendance Modal ── */}
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {editingRecord ? 'Edit Attendance' : 'Add Attendance'}
+            </Text>
+
+            <Text style={styles.inputLabel}>Subject</Text>
+            <TextInput
+              style={styles.input}
+              value={subjectInput}
+              onChangeText={setSubjectInput}
+              placeholder="e.g. CS101"
+              placeholderTextColor={Colors.textMuted}
+              autoCapitalize="characters"
+            />
+
+            <Text style={styles.inputLabel}>Status</Text>
+            <View style={styles.statusRow}>
+              {STATUS_OPTIONS.map((s) => {
+                const selected = statusInput === s;
+                return (
+                  <TouchableOpacity
+                    key={s}
+                    style={[
+                      styles.statusChip,
+                      selected && {
+                        backgroundColor: STATUS_COLOR[s],
+                        borderColor: STATUS_COLOR[s],
+                      },
+                    ]}
+                    onPress={() => setStatusInput(s)}
+                    activeOpacity={0.75}
+                  >
+                    <Text
+                      style={[
+                        styles.statusChipText,
+                        selected && { color: Colors.white },
+                      ]}
+                    >
+                      {s.charAt(0).toUpperCase() + s.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setModalVisible(false)}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={handleSaveRecord}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.saveBtnText}>
+                  {editingRecord ? 'Save Changes' : 'Add Record'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -199,6 +400,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
   },
   circleBtn: {
     width: 42,
@@ -292,6 +497,42 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxxl,
     gap: Spacing.md,
   },
+  recordGroup: {
+    gap: Spacing.xs,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.sm,
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.lightGreen,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.pill,
+  },
+  editBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.darkGreen,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.absentBg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.pill,
+  },
+  deleteBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.absent,
+  },
   emptyContainer: {
     flex: 1,
     alignItems: 'center',
@@ -320,5 +561,89 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: Spacing.xl,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: Colors.overlay,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xl,
+  },
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    gap: Spacing.sm,
+    ...Shadow.card,
+  },
+  modalTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: Spacing.xs,
+  },
+  inputLabel: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.olive,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontSize: FontSize.md,
+    color: Colors.textPrimary,
+    backgroundColor: Colors.creamWhite,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  statusChip: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    backgroundColor: Colors.creamWhite,
+  },
+  statusChipText: {
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    color: Colors.olive,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+  },
+  cancelBtnText: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.olive,
+  },
+  saveBtn: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.leafGreen,
+    alignItems: 'center',
+    ...Shadow.button,
+  },
+  saveBtnText: {
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    color: Colors.white,
   },
 });
