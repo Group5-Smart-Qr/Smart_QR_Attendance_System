@@ -3,13 +3,14 @@
 // Screen: Attendance History (history.tsx)
 // Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
 // Role: ZINOEL — History & Data Developer
-// Features: List records, Filter by status, Real-time state & AsyncStorage
+// Features: List records, Filter by status, Redux + Supabase state
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   StatusBar,
@@ -19,31 +20,37 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { AttendanceCard } from '@/components/AttendanceCard';
 import { StatusMessage } from '@/components/StatusMessage';
 import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-import { useAttendance } from '@/context/attendance-context';
+import {
+  clearAttendanceRequest,
+  fetchAttendanceRequest,
+} from '@/store/attendanceSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { AttendanceRecord, AttendanceStatus } from '@/types/attendance';
 
 type FilterType = 'all' | AttendanceStatus;
 
 export default function HistoryScreen() {
-  const { records, stats, isLoading, clearRecords, addRecord } = useAttendance();
-  const { studentName, studentId } = useLocalSearchParams<{
-    studentName?: string;
-    studentId?: string;
-  }>();
+  const dispatch = useDispatch<AppDispatch>();
+  const { records, stats, loading, error } = useSelector(
+    (state: RootState) => state.attendance
+  );
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
 
-  // Filter records based on selected chip
+  useEffect(() => {
+    dispatch(fetchAttendanceRequest());
+  }, [dispatch]);
+
   const filteredRecords = useMemo(() => {
     if (activeFilter === 'all') return records;
     return records.filter((item) => item.status === activeFilter);
   }, [records, activeFilter]);
 
-  // Handle clearing all records with confirmation
   function handleClearAll() {
     if (records.length === 0) {
       Alert.alert('Empty History', 'There are no attendance records to clear.');
@@ -52,53 +59,30 @@ export default function HistoryScreen() {
 
     Alert.alert(
       'Clear History',
-      'Are you sure you want to delete all attendance records? This action cannot be undone.',
+      'Are you sure you want to delete all of your attendance records? This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Clear All',
           style: 'destructive',
-          onPress: async () => {
-            try {
-              await clearRecords();
-            } catch (err) {
-              Alert.alert('Error', 'Failed to clear records.');
-            }
-          },
+          onPress: () => dispatch(clearAttendanceRequest()),
         },
       ]
     );
   }
 
-  // Quick test generator to verify storage and context on-device
-  function handleAddTestRecord() {
-    const sampleStatuses: AttendanceStatus[] = ['present', 'present', 'late', 'present'];
-    const randomStatus = sampleStatuses[Math.floor(Math.random() * sampleStatuses.length)];
-    
-    addRecord({
-      studentName: studentName || 'Juan Dela Cruz',
-      studentId: studentId || '2024-00123',
-      course: 'BS Information Technology',
-      section: 'IT-3A',
-      subject: 'CS101',
-      status: randomStatus,
-    });
-  }
-
-  const renderItem = ({ item }: { item: AttendanceRecord }) => {
-    return (
-      <AttendanceCard
-        studentName={item.studentName}
-        studentId={item.studentId}
-        course={item.course}
-        section={item.section}
-        subject={item.subject || 'CS101'}
-        status={item.status as any}
-        timestamp={item.time}
-        date={item.date}
-      />
-    );
-  };
+  const renderItem = ({ item }: { item: AttendanceRecord }) => (
+    <AttendanceCard
+      studentName={item.studentName}
+      studentId={item.studentId}
+      course={item.course}
+      section={item.section}
+      subject={item.subject || 'CS101'}
+      status={item.status}
+      timestamp={item.time}
+      date={item.date}
+    />
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -125,6 +109,7 @@ export default function HistoryScreen() {
           style={styles.circleBtn}
           onPress={handleClearAll}
           activeOpacity={0.7}
+          disabled={loading}
         >
           <Ionicons name="trash-outline" size={20} color={Colors.absent} />
         </TouchableOpacity>
@@ -164,8 +149,16 @@ export default function HistoryScreen() {
         ))}
       </View>
 
+      {error && (
+        <Text style={styles.errorText}>{error}</Text>
+      )}
+
       {/* ── Records List or Empty State ── */}
-      {filteredRecords.length === 0 ? (
+      {loading && records.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <ActivityIndicator size="large" color={Colors.leafGreen} />
+        </View>
+      ) : filteredRecords.length === 0 ? (
         <View style={styles.emptyContainer}>
           {activeFilter !== 'all' ? (
             <StatusMessage status={activeFilter} />
@@ -180,17 +173,6 @@ export default function HistoryScreen() {
               ? 'You have not marked any attendance yet. Scan a classroom QR code to log attendance.'
               : `No attendance entries found with status "${activeFilter}".`}
           </Text>
-
-          {activeFilter === 'all' && (
-            <TouchableOpacity
-              style={styles.testBtn}
-              onPress={handleAddTestRecord}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="add-circle-outline" size={18} color={Colors.white} />
-              <Text style={styles.testBtnText}>Simulate Attendance Log</Text>
-            </TouchableOpacity>
-          )}
         </View>
       ) : (
         <FlatList
@@ -240,8 +222,6 @@ const styles = StyleSheet.create({
     color: Colors.olive,
     marginTop: 2,
   },
-
-  // Overview summary card
   overviewCard: {
     marginHorizontal: Spacing.xl,
     marginTop: Spacing.sm,
@@ -273,8 +253,6 @@ const styles = StyleSheet.create({
     height: '60%',
     backgroundColor: Colors.creamWhite,
   },
-
-  // Filter Bar
   filterBar: {
     flexDirection: 'row',
     paddingHorizontal: Spacing.xl,
@@ -302,83 +280,18 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: Colors.white,
   },
-
-  // List
+  errorText: {
+    color: Colors.absent,
+    fontSize: FontSize.xs,
+    textAlign: 'center',
+    marginHorizontal: Spacing.xl,
+    marginBottom: Spacing.sm,
+  },
   listContent: {
     paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.md,
   },
-  card: {
-    backgroundColor: Colors.white,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.card,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  subjectContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  subjectIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.lightGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subjectTitle: {
-    fontSize: FontSize.md,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  sectionText: {
-    fontSize: FontSize.xs,
-    color: Colors.olive,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
-    borderRadius: Radius.pill,
-  },
-  statusText: {
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: Colors.creamWhite,
-    marginVertical: Spacing.md,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metaText: {
-    fontSize: FontSize.xs,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-
-  // Empty State
   emptyContainer: {
     flex: 1,
     alignItems: 'center',
@@ -407,20 +320,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: Spacing.xl,
-  },
-  testBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Colors.leafGreen,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.pill,
-    ...Shadow.button,
-  },
-  testBtnText: {
-    color: Colors.white,
-    fontSize: FontSize.sm,
-    fontWeight: '600',
   },
 });
