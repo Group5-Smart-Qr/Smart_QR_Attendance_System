@@ -2,14 +2,14 @@
 // GROUP 5 – Smart QR Attendance System
 // Component: StudentCard.tsx
 // Props: studentName, studentId, course, section, onEdit
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
+// Design: Hallmark Dose (Warm Morning Paper + Green-Black Ink)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
 export interface StudentCardProps {
   studentName?: string;
@@ -26,7 +26,6 @@ export function StudentCard({
   section = 'IT-3A',
   onEdit,
 }: StudentCardProps) {
-  // Extract initials for the avatar
   const initials = (studentName || 'ST')
     .split(' ')
     .filter(Boolean)
@@ -36,7 +35,6 @@ export function StudentCard({
 
   return (
     <View style={styles.card}>
-      {/* Top section: Avatar + Name + Status / Edit */}
       <View style={styles.headerRow}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials || 'ST'}</Text>
@@ -52,38 +50,33 @@ export function StudentCard({
                 style={styles.editIconButton}
                 onPress={onEdit}
                 activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityLabel="Edit student profile"
               >
                 <Ionicons name="pencil" size={14} color={Colors.leafGreen} />
               </TouchableOpacity>
             )}
           </View>
-          <View style={styles.idRow}>
-            <Ionicons name="id-card-outline" size={14} color={Colors.olive} />
-            <Text style={styles.studentId}>{studentId}</Text>
-          </View>
+          <Text style={styles.studentId}>{studentId}</Text>
         </View>
 
         <View style={styles.statusBadge}>
-          <View style={styles.statusDot} />
           <Text style={styles.statusText}>Active</Text>
         </View>
       </View>
 
-      {/* Divider */}
       <View style={styles.divider} />
 
-      {/* Bottom details: Course & Section */}
       <View style={styles.detailsRow}>
         <View style={styles.detailItem}>
-          <Text style={styles.detailLabel}>COURSE</Text>
+          <Text style={styles.detailLabel}>Course</Text>
           <Text style={styles.detailValue} numberOfLines={1}>
             {course}
           </Text>
         </View>
 
-        <View style={styles.sectionBadge}>
-          <Text style={styles.sectionLabel}>SEC</Text>
+        <View style={styles.sectionBlock}>
+          <Text style={styles.detailLabel}>Section</Text>
           <Text style={styles.sectionValue}>{section}</Text>
         </View>
       </View>
@@ -97,8 +90,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.lg,
     borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.card,
+    borderColor: Colors.rule,
   },
   headerRow: {
     flexDirection: 'row',
@@ -106,18 +98,20 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.leafGreen,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.creamWhite,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: Colors.white,
+    color: Colors.textPrimary,
+    fontFamily: FontFamily.display,
     fontSize: FontSize.md,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
   },
   nameContainer: {
     flex: 1,
@@ -126,96 +120,75 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Spacing.xs,
   },
   studentName: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.lg,
-    fontWeight: '700',
     color: Colors.textPrimary,
+    letterSpacing: -0.3,
     flexShrink: 1,
   },
   editIconButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.lightGreen,
+    width: 28,
+    height: 28,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.creamWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  idRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   studentId: {
-    fontSize: FontSize.sm,
-    color: Colors.olive,
-    fontWeight: '500',
+    fontFamily: FontFamily.mono,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
   statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
     backgroundColor: Colors.presentBg,
+    borderWidth: 1,
+    borderColor: Colors.mintSoft,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
-    borderRadius: Radius.pill,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.present,
+    borderRadius: Radius.sm,
   },
   statusText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
     color: Colors.present,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.rule,
     marginVertical: Spacing.md,
   },
   detailsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   detailItem: {
     flex: 1,
     gap: 2,
   },
   detailLabel: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
     color: Colors.textMuted,
-    letterSpacing: 0.8,
   },
   detailValue: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
     color: Colors.textPrimary,
   },
-  sectionBadge: {
-    backgroundColor: Colors.creamWhite,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    letterSpacing: 0.5,
+  sectionBlock: {
+    alignItems: 'flex-end',
+    gap: 2,
   },
   sectionValue: {
-    fontSize: FontSize.xs,
-    fontWeight: '700',
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.sm,
     color: Colors.leafGreen,
+    fontVariant: ['tabular-nums'],
   },
 });

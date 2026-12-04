@@ -1,9 +1,7 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
 // Screen: Attendance History (history.tsx)
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
-// Role: ZINOEL — History & Data Developer
-// Features: List records, Filter by status, Redux + Supabase state
+// Design: Hallmark Dose (Ledger Overview + Moulded Filter Keys + Stamped Slips)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
@@ -24,7 +22,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import { AttendanceCard } from '@/components/AttendanceCard';
 import { StatusMessage } from '@/components/StatusMessage';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import {
   clearAttendanceRequest,
   fetchAttendanceRequest,
@@ -88,34 +86,36 @@ export default function HistoryScreen() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={Colors.beige} />
 
-      {/* ── Top Navigation Bar ── */}
+      {/* Top Navigation Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity
-          style={styles.circleBtn}
+          style={styles.squareBtn}
           onPress={() => router.back()}
           activeOpacity={0.7}
+          accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={20} color={Colors.darkGreen} />
+          <Ionicons name="arrow-back" size={19} color={Colors.textPrimary} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleBox}>
-          <Text style={styles.headerTitle}>Attendance History</Text>
+          <Text style={styles.headerTitle}>Attendance history</Text>
           <Text style={styles.headerSubtitle}>
-            {records.length} {records.length === 1 ? 'Record' : 'Records'} logged
+            {records.length} {records.length === 1 ? 'record' : 'records'}
           </Text>
         </View>
 
         <TouchableOpacity
-          style={styles.circleBtn}
+          style={styles.squareBtn}
           onPress={handleClearAll}
           activeOpacity={0.7}
           disabled={loading}
+          accessibilityLabel="Clear all attendance records"
         >
-          <Ionicons name="trash-outline" size={20} color={Colors.absent} />
+          <Ionicons name="trash-outline" size={19} color={Colors.absent} />
         </TouchableOpacity>
       </View>
 
-      {/* ── Overview Summary Row ── */}
+      {/* Ledger Overview Summary */}
       <View style={styles.overviewCard}>
         <View style={styles.statCol}>
           <Text style={[styles.statNum, { color: Colors.present }]}>{stats.present}</Text>
@@ -128,19 +128,19 @@ export default function HistoryScreen() {
         </View>
         <View style={styles.vertDivider} />
         <View style={styles.statCol}>
-          <Text style={[styles.statNum, { color: Colors.leafGreen }]}>{stats.rate}</Text>
+          <Text style={[styles.statNum, { color: Colors.textPrimary }]}>{stats.rate}</Text>
           <Text style={styles.statLbl}>Attended</Text>
         </View>
       </View>
 
-      {/* ── Filter Chips ── */}
+      {/* Moulded Filter Keys */}
       <View style={styles.filterBar}>
         {(['all', 'present', 'late', 'absent'] as FilterType[]).map((f) => (
           <TouchableOpacity
             key={f}
             style={[styles.chip, activeFilter === f && styles.chipActive]}
             onPress={() => setActiveFilter(f)}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
           >
             <Text style={[styles.chipText, activeFilter === f && styles.chipTextActive]}>
               {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -149,11 +149,9 @@ export default function HistoryScreen() {
         ))}
       </View>
 
-      {error && (
-        <Text style={styles.errorText}>{error}</Text>
-      )}
+      {error && <Text style={styles.errorText}>{error}</Text>}
 
-      {/* ── Records List or Empty State ── */}
+      {/* Records List or Empty State */}
       {loading && records.length === 0 ? (
         <View style={styles.emptyContainer}>
           <ActivityIndicator size="large" color={Colors.leafGreen} />
@@ -163,15 +161,15 @@ export default function HistoryScreen() {
           {activeFilter !== 'all' ? (
             <StatusMessage status={activeFilter} />
           ) : (
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="calendar-outline" size={48} color={Colors.olive} />
+            <View style={styles.emptyIconBox}>
+              <Ionicons name="calendar-outline" size={32} color={Colors.leafGreen} />
             </View>
           )}
-          <Text style={styles.emptyTitle}>No Records Found</Text>
+          <Text style={styles.emptyTitle}>No records found</Text>
           <Text style={styles.emptySubtitle}>
             {activeFilter === 'all'
-              ? 'You have not marked any attendance yet. Scan a classroom QR code to log attendance.'
-              : `No attendance entries found with status "${activeFilter}".`}
+              ? 'No attendance has been logged yet. Scan a classroom QR code to create your first record.'
+              : `No attendance entries with status "${activeFilter}".`}
           </Text>
         </View>
       ) : (
@@ -200,58 +198,62 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
   },
-  circleBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: Radius.pill,
+  squareBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
     backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadow.card,
   },
   headerTitleBox: {
     alignItems: 'center',
   },
   headerTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.lg,
-    fontWeight: '700',
     color: Colors.textPrimary,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
+    fontFamily: FontFamily.mono,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    marginTop: 2,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
+    marginTop: 1,
   },
   overviewCard: {
     marginHorizontal: Spacing.xl,
     marginTop: Spacing.sm,
     backgroundColor: Colors.white,
     borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     flexDirection: 'row',
     paddingVertical: Spacing.md,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.card,
   },
   statCol: {
     flex: 1,
     alignItems: 'center',
+    gap: 2,
   },
   statNum: {
+    fontFamily: FontFamily.monoMedium,
     fontSize: FontSize.xl,
-    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   statLbl: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    fontWeight: '600',
-    marginTop: 2,
+    color: Colors.textMuted,
   },
   vertDivider: {
     width: 1,
-    height: '60%',
-    backgroundColor: Colors.creamWhite,
+    height: 36,
+    backgroundColor: Colors.rule,
   },
   filterBar: {
     flexDirection: 'row',
@@ -261,26 +263,27 @@ const styles = StyleSheet.create({
   },
   chip: {
     flex: 1,
-    backgroundColor: Colors.creamWhite,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.pill,
+    backgroundColor: Colors.white,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rule,
   },
   chipActive: {
-    backgroundColor: Colors.leafGreen,
+    backgroundColor: Colors.mintSoft,
     borderColor: Colors.leafGreen,
   },
   chipText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   chipTextActive: {
-    color: Colors.white,
+    color: Colors.textPrimary,
   },
   errorText: {
+    fontFamily: FontFamily.body,
     color: Colors.absent,
     fontSize: FontSize.xs,
     textAlign: 'center',
@@ -297,26 +300,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xxl,
-    marginTop: Spacing.xxl,
   },
-  emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.lightGreen,
+  emptyIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.creamWhite,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   emptyTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.lg,
-    fontWeight: '700',
     color: Colors.textPrimary,
     marginBottom: Spacing.xs,
   },
   emptySubtitle: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.sm,
-    color: Colors.olive,
+    color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: Spacing.xl,
