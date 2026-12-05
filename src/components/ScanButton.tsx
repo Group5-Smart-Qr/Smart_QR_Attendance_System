@@ -1,15 +1,16 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
+// Role: BALDO — QR Scanner Developer
 // Component: ScanButton.tsx
 // Props: onPress, title, subtitle, disabled
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
+// Design: Hallmark Dose (Moulded Green Control)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
 export interface ScanButtonProps {
   onPress: () => void;
@@ -20,7 +21,7 @@ export interface ScanButtonProps {
 
 export function ScanButton({
   onPress,
-  title = 'Scan Attendance QR',
+  title = 'Scan attendance QR',
   subtitle = 'Point camera at classroom QR code',
   disabled = false,
 }: ScanButtonProps) {
@@ -30,9 +31,10 @@ export function ScanButton({
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.85}
+      accessibilityRole="button"
     >
-      <View style={styles.iconCircle}>
-        <Ionicons name="qr-code-outline" size={26} color={Colors.white} />
+      <View style={styles.iconBox}>
+        <Ionicons name="qr-code-outline" size={24} color={Colors.white} />
       </View>
 
       <View style={styles.textContainer}>
@@ -40,9 +42,7 @@ export function ScanButton({
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
 
-      <View style={styles.arrowCircle}>
-        <Ionicons name="chevron-forward" size={18} color={Colors.white} />
-      </View>
+      <Ionicons name="chevron-forward" size={20} color={Colors.white} />
     </TouchableOpacity>
   );
 }
@@ -50,22 +50,24 @@ export function ScanButton({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: Colors.leafGreen,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    ...Shadow.button,
   },
   disabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
-  iconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.midGreen,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -74,21 +76,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.md,
-    fontWeight: '700',
     color: Colors.white,
-    letterSpacing: 0.2,
+    letterSpacing: -0.2,
   },
   subtitle: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
-    color: 'rgba(255,255,255,0.85)',
-  },
-  arrowCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    color: Colors.mintSoft,
   },
 });

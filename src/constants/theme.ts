@@ -1,60 +1,74 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
-// Design System: Leaf Green + Warm Beige | Poppins + Nunito
+// Hallmark Design System: Dose (Warm Morning Paper + Green-Black Ink)
+// Typography: Schibsted Grotesk (700) · Instrument Sans (400/500) · DM Mono (400/500)
 // ============================================================
 
+import { Platform } from 'react-native';
+
+export const FontFamily = {
+  display: 'SchibstedGrotesk_700Bold',
+  body: 'InstrumentSans_400Regular',
+  bodyMedium: 'InstrumentSans_500Medium',
+  mono: 'DMMono_400Regular',
+  monoMedium: 'DMMono_500Medium',
+} as const;
+
 export const Colors = {
-  // Primary Palette
-  leafGreen: '#4A7C59',
-  darkGreen: '#2D5A3D',
-  midGreen: '#3D6B4A',
-  lightGreen: '#E8F5E9',
-  olive: '#6B7B5E',
+  // Primary & Accent Palette (Dose: chromatic-green 160)
+  leafGreen: '#1E6F4E',
+  darkGreen: '#15251E',
+  midGreen: '#16533A',
+  lightGreen: '#E9F4EE',
+  mintSoft: '#C6E8D8',
+  olive: '#4E6359',
 
-  // Background
-  beige: '#F5F0E8',
-  creamWhite: '#FAFAF5',
-  white: '#FFFFFF',
+  // Paper & Sheet Surfaces (warm morning paper + tinted plastic wells)
+  beige: '#F8F5EE',
+  creamWhite: '#EFF6F1',
+  paperWell: '#E4EFE8',
+  white: '#FDFCF9',
 
-  // Text
-  textPrimary: '#2D5A3D',
-  textSecondary: '#6B7B5E',
-  textMuted: '#9BA89A',
+  // Ink & Rules
+  textPrimary: '#15251E',
+  textSecondary: '#35493F',
+  textMuted: '#5D7267',
+  rule: '#D5DFD9',
 
-  // Status Colors
-  present: '#4A7C59',
-  presentBg: '#E8F5E9',
-  late: '#F57F17',
-  lateBg: '#FFF8E1',
-  absent: '#C62828',
-  absentBg: '#FFEBEE',
+  // Semantic Attendance Statuses
+  present: '#1E6F4E',
+  presentBg: '#E4F2EB',
+  late: '#A15A07',
+  lateBg: '#FDF2DC',
+  absent: '#B3261E',
+  absentBg: '#FCEBE9',
 
-  // UI
-  shadow: 'rgba(0,0,0,0.08)',
-  border: 'rgba(74,124,89,0.3)',
-  overlay: 'rgba(0,0,0,0.4)',
+  // UI & Overlays
+  shadow: 'rgba(21, 37, 30, 0.06)',
+  border: '#D5DFD9',
+  overlay: 'rgba(21, 37, 30, 0.48)',
 } as const;
 
 export const FontSize = {
-  xs: 12,    // chips, small tags
-  sm: 14,    // card labels, Nunito SemiBold
-  md: 16,    // body, buttons, subtitles
-  lg: 20,    // section headers
-  xl: 24,    // stats / numbers
-  xxl: 28,   // screen titles
-  hero: 32,  // app title / hero text
+  xs: 12,
+  sm: 14,
+  md: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 28,
+  hero: 34,
 } as const;
 
 export const Radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  pill: 50,
+  sm: 6,
+  md: 10,
+  lg: 14,
+  xl: 20,
+  pill: 999,
 } as const;
 
 export const Spacing = {
-  // New named keys (use these in new screens)
+  // Semantic 4pt/8pt scale
   xs: 4,
   sm: 8,
   md: 12,
@@ -62,7 +76,7 @@ export const Spacing = {
   xl: 24,
   xxl: 32,
   xxxl: 48,
-  // Legacy keys (used by existing template components — do not remove)
+  // Legacy keys (preserved for template compatibility)
   half: 2,
   one: 4,
   two: 8,
@@ -72,30 +86,42 @@ export const Spacing = {
   six: 64,
 } as const;
 
-// ── Backwards-compatible exports (used by existing template components) ──────
-import { Platform } from 'react-native';
-
 export const Fonts = Platform.select({
-  ios: { sans: 'system-ui', serif: 'ui-serif', rounded: 'ui-rounded', mono: 'ui-monospace' },
-  default: { sans: 'normal', serif: 'serif', rounded: 'normal', mono: 'monospace' },
-  web: { sans: 'system-ui', serif: 'serif', rounded: 'normal', mono: 'monospace' },
+  ios: {
+    sans: FontFamily.body,
+    serif: 'ui-serif',
+    rounded: FontFamily.display,
+    mono: FontFamily.mono,
+  },
+  default: {
+    sans: FontFamily.body,
+    serif: 'serif',
+    rounded: FontFamily.display,
+    mono: FontFamily.mono,
+  },
+  web: {
+    sans: FontFamily.body,
+    serif: 'serif',
+    rounded: FontFamily.display,
+    mono: FontFamily.mono,
+  },
 })!;
 
-// Legacy light/dark Colors used by ThemedView, app-tabs.web, etc.
+// Legacy light/dark Colors used by ThemedView, ThemedText, etc.
 export const LegacyColors = {
   light: {
     text: Colors.textPrimary,
     background: Colors.beige,
     backgroundElement: Colors.lightGreen,
-    backgroundSelected: '#C8E6C9',
+    backgroundSelected: Colors.mintSoft,
     textSecondary: Colors.olive,
   },
   dark: {
-    text: '#ffffff',
-    background: '#1B2E22',
-    backgroundElement: '#2A4232',
-    backgroundSelected: '#3A5A42',
-    textSecondary: '#A8C09A',
+    text: '#F2F6F3',
+    background: '#111C17',
+    backgroundElement: '#1B2B24',
+    backgroundSelected: '#263D33',
+    textSecondary: '#9EB3A7',
   },
 } as const;
 
@@ -104,19 +130,20 @@ export type ThemeColor = keyof typeof LegacyColors.light & keyof typeof LegacyCo
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
+// Moulded surface elevation (hairline or subtle lift, never border + heavy blur together)
 export const Shadow = {
   card: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowColor: '#15251E',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
   },
   button: {
-    shadowColor: Colors.leafGreen,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowColor: '#16533A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 0,
+    elevation: 2,
   },
 } as const;

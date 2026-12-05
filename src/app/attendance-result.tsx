@@ -1,8 +1,7 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
 // Screen: Attendance Result Screen (attendance-result.tsx)
-// JANINE – Attendance Result Developer
-// Shows: Status, Student Info Card, Done button
+// Design: Hallmark Dose (Warm Paper + Stamped Register Slip)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
@@ -14,20 +13,20 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AttendanceCard } from '@/components/AttendanceCard';
 import { AttendanceStatus, StatusMessage } from '@/components/StatusMessage';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
-// ── Business Validation Logic ───────────────────────────────
 function validateStatus(raw: string | string[] | undefined): AttendanceStatus {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (value === 'present' || value === 'late' || value === 'absent' || value === 'invalid') {
     return value;
   }
-  return 'invalid'; // Default: unrecognised QR = invalid
+  return 'invalid';
 }
 
 function formatTime(date: Date): string {
@@ -46,15 +45,13 @@ function formatDate(date: Date): string {
   });
 }
 
-// ── Background tint per status ─────────────────────────────
 const STATUS_BG: Record<AttendanceStatus, string> = {
-  present: '#F0FAF3',
-  late: '#FFFBEB',
-  absent: '#FFF5F5',
+  present: '#F4F8F5',
+  late: '#FAF7EF',
+  absent: '#FAF3F2',
   invalid: Colors.beige,
 };
 
-// ── Main Screen ─────────────────────────────────────────────
 export default function AttendanceResultScreen() {
   const params = useLocalSearchParams<{
     studentName?: string;
@@ -68,10 +65,8 @@ export default function AttendanceResultScreen() {
     date?: string;
   }>();
 
-  // Validate the status from params
   const status = useMemo(() => validateStatus(params.status), [params.status]);
 
-  // Capture the timestamp at mount (moment of scan result)
   const scannedAt = useMemo(() => new Date(), []);
   const defaultTime = formatTime(scannedAt);
   const defaultDate = formatDate(scannedAt);
@@ -89,22 +84,23 @@ export default function AttendanceResultScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* Back Button */}
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => router.back()}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-back" size={22} color={Colors.darkGreen} />
-        </TouchableOpacity>
+        {/* Top Bar */}
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => router.back()}
+            activeOpacity={0.7}
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.topLabel}>Session slip</Text>
+        </View>
 
-        {/* Page Title */}
-        <Text style={styles.pageTitle}>Attendance Result</Text>
+        <Text style={styles.pageTitle}>Attendance result</Text>
 
-        {/* Status Message — animated icon + text */}
         <StatusMessage status={status} />
 
-        {/* Attendance Card — student info + subject + time + date */}
         <AttendanceCard
           studentName={params.studentName || 'Student'}
           studentId={params.studentId || '—'}
@@ -116,7 +112,6 @@ export default function AttendanceResultScreen() {
           date={date}
         />
 
-        {/* Done Button */}
         <TouchableOpacity
           style={styles.doneBtn}
           onPress={() =>
@@ -132,12 +127,11 @@ export default function AttendanceResultScreen() {
           }
           activeOpacity={0.85}
         >
-          <Ionicons name="home-outline" size={20} color={Colors.white} />
-          <Text style={styles.doneBtnText}>Back to Dashboard</Text>
+          <Ionicons name="home-outline" size={19} color={Colors.white} />
+          <Text style={styles.doneBtnText}>Back to dashboard</Text>
         </TouchableOpacity>
 
-        {/* Footer */}
-        <Text style={styles.footer}>Group 5  ·  Smart QR Attendance System</Text>
+        <Text style={styles.footer}>Group 5, Smart QR Attendance System</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -152,53 +146,57 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
   },
-
-  // Back button
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
   backBtn: {
     width: 40,
     height: 40,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
-    ...Shadow.card,
   },
-
-  // Title
+  topLabel: {
+    fontFamily: FontFamily.mono,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+  },
   pageTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.xxl,
-    fontWeight: '700',
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.6,
     marginBottom: Spacing.xl,
   },
-
-  // Done button
   doneBtn: {
     backgroundColor: Colors.leafGreen,
-    height: 56,
-    borderRadius: Radius.pill,
+    height: 52,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
     marginTop: Spacing.xl,
-    ...Shadow.button,
   },
   doneBtnText: {
+    fontFamily: FontFamily.bodyMedium,
     color: Colors.white,
     fontSize: FontSize.md,
-    fontWeight: '600',
-    letterSpacing: 0.3,
   },
-
-  // Footer
   footer: {
+    fontFamily: FontFamily.body,
     textAlign: 'center',
     marginTop: Spacing.xl,
     fontSize: FontSize.xs,
     color: Colors.textMuted,
-    letterSpacing: 0.5,
   },
 });

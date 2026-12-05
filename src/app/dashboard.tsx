@@ -1,9 +1,7 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
 // Screen: DashboardScreen (dashboard.tsx)
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
-// Features: Live Clock, StudentCard (with Edit Profile),
-//           ScanButton, Stats Overview, Logout Modal
+// Design: Hallmark Dose (Warm Morning Paper + Ink Clock Band + Ledger Stats)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +10,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -25,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanButton } from '@/components/ScanButton';
 import { StudentCard } from '@/components/StudentCard';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAttendance } from '@/context/attendance-context';
 
 const COURSES = [
@@ -47,7 +44,6 @@ export default function DashboardScreen() {
 
   const studentId = params.studentId || '2024305392';
 
-  // ── Profile State (Editable) ────────────────────────────
   const [currentName, setCurrentName] = useState(
     params.studentName || 'Joebelle Dumapias'
   );
@@ -58,16 +54,13 @@ export default function DashboardScreen() {
     params.section || SECTIONS[0]
   );
 
-  // ── Edit Profile Modal State ────────────────────────────
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState(currentName);
   const [editCourse, setEditCourse] = useState(currentCourse);
   const [editSection, setEditSection] = useState(currentSection);
 
-  // ── Logout Modal State ──────────────────────────────────
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  // ── Attendance Context ──────────────────────────────────
   const { stats, loadRecordsForStudent } = useAttendance();
 
   useEffect(() => {
@@ -76,7 +69,6 @@ export default function DashboardScreen() {
     }
   }, [studentId, loadRecordsForStudent]);
 
-  // ── Live Date & Time State ──────────────────────────────
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -100,7 +92,6 @@ export default function DashboardScreen() {
     year: 'numeric',
   });
 
-  // ── Handlers ─────────────────────────────────────────────
   function handleOpenEditProfile() {
     setEditName(currentName);
     setEditCourse(currentCourse);
@@ -148,11 +139,11 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Top Bar / Header ── */}
+        {/* Top Bar */}
         <View style={styles.topBar}>
           <View>
-            <Text style={styles.greeting}>Smart Attendance</Text>
-            <Text style={styles.headerSubtitle}>Group 5 · CS101</Text>
+            <Text style={styles.greeting}>Attendance register</Text>
+            <Text style={styles.headerSubtitle}>Group 5, CS101</Text>
           </View>
 
           <View style={styles.topBarActions}>
@@ -165,41 +156,46 @@ export default function DashboardScreen() {
                 })
               }
               activeOpacity={0.7}
+              accessibilityLabel="View attendance history"
             >
-              <Ionicons name="time-outline" size={20} color={Colors.darkGreen} />
+              <Ionicons name="time-outline" size={19} color={Colors.textPrimary} />
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.actionIconButton}
               onPress={handleLogoutPress}
               activeOpacity={0.7}
+              accessibilityLabel="Log out"
             >
-              <Ionicons name="log-out-outline" size={20} color={Colors.darkGreen} />
+              <Ionicons name="log-out-outline" size={19} color={Colors.textPrimary} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* ── Date & Time Card ── */}
-        <View style={styles.clockCard}>
-          <View style={styles.clockIconCircle}>
-            <Ionicons name="time" size={22} color={Colors.white} />
-          </View>
+        {/* Dose Ink Band: Live Clock */}
+        <View style={styles.clockBand}>
           <View style={styles.clockTextContainer}>
             <Text style={styles.liveTimeText}>{formattedTime}</Text>
             <Text style={styles.liveDateText}>{formattedDate}</Text>
           </View>
+          <View style={styles.clockTag}>
+            <Ionicons name="time-outline" size={15} color={Colors.mintSoft} />
+            <Text style={styles.clockTagText}>Local</Text>
+          </View>
         </View>
 
-        {/* ── Student Information Card (With Edit Button) ── */}
+        {/* Primary Action: Scan QR */}
+        <ScanButton onPress={handleScanPress} />
+
+        {/* Student Profile Sheet */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Student Profile</Text>
+          <Text style={styles.sectionTitle}>Student profile</Text>
           <TouchableOpacity
             onPress={handleOpenEditProfile}
-            style={styles.editProfileChip}
+            style={styles.textAction}
             activeOpacity={0.7}
           >
-            <Ionicons name="pencil" size={12} color={Colors.leafGreen} />
-            <Text style={styles.editProfileChipText}>Edit Profile</Text>
+            <Text style={styles.textActionLabel}>Edit profile</Text>
           </TouchableOpacity>
         </View>
 
@@ -211,9 +207,9 @@ export default function DashboardScreen() {
           onEdit={handleOpenEditProfile}
         />
 
-        {/* ── Quick Stats Summary ── */}
+        {/* Attendance Overview Ledger (Hairline-separated, Tabular numerals) */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Attendance Overview</Text>
+          <Text style={styles.sectionTitle}>Attendance summary</Text>
           <TouchableOpacity
             onPress={() =>
               router.push({
@@ -221,40 +217,41 @@ export default function DashboardScreen() {
                 params: { studentName: currentName, studentId },
               })
             }
+            style={styles.textAction}
             activeOpacity={0.7}
           >
-            <Text style={styles.viewHistoryLink}>View History →</Text>
+            <Text style={styles.textActionLabel}>View history</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.statsRow}>
-          <View style={[styles.statBox, { borderColor: Colors.present }]}>
-            <Ionicons name="checkmark-done-circle" size={24} color={Colors.present} />
-            <Text style={styles.statValue}>{stats.present}</Text>
+        <View style={styles.statsLedger}>
+          <View style={styles.statCell}>
+            <Text style={[styles.statValue, { color: Colors.present }]}>
+              {stats.present}
+            </Text>
             <Text style={styles.statLabel}>Present</Text>
           </View>
 
-          <View style={[styles.statBox, { borderColor: Colors.late }]}>
-            <Ionicons name="alarm-outline" size={24} color={Colors.late} />
-            <Text style={styles.statValue}>{stats.late}</Text>
+          <View style={styles.vertDivider} />
+
+          <View style={styles.statCell}>
+            <Text style={[styles.statValue, { color: Colors.late }]}>
+              {stats.late}
+            </Text>
             <Text style={styles.statLabel}>Late</Text>
           </View>
 
-          <View style={[styles.statBox, { borderColor: Colors.olive }]}>
-            <Ionicons name="pie-chart-outline" size={24} color={Colors.leafGreen} />
+          <View style={styles.vertDivider} />
+
+          <View style={styles.statCell}>
             <Text style={styles.statValue}>{stats.rate}</Text>
             <Text style={styles.statLabel}>Rate</Text>
           </View>
         </View>
 
-        {/* ── Action Scan Button ── */}
-        <View style={styles.scanSection}>
-          <ScanButton onPress={handleScanPress} />
-        </View>
-
-        {/* ── Attendance History Quick Card ── */}
+        {/* History Well */}
         <TouchableOpacity
-          style={styles.historyCardButton}
+          style={styles.historyWell}
           onPress={() =>
             router.push({
               pathname: '/history',
@@ -263,28 +260,28 @@ export default function DashboardScreen() {
           }
           activeOpacity={0.8}
         >
-          <View style={styles.historyIconCircle}>
+          <View style={styles.historyIconBox}>
             <Ionicons name="receipt-outline" size={20} color={Colors.leafGreen} />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.historyBtnTitle}>Attendance Logs</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.historyBtnTitle}>Attendance logs</Text>
             <Text style={styles.historyBtnSubtitle}>
-              Check recorded sessions and status
+              Review recorded sessions and timestamps
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={Colors.olive} />
+          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
         </TouchableOpacity>
 
-        {/* ── Recent Activity / Notice ── */}
-        <View style={styles.noticeCard}>
-          <Ionicons name="information-circle-outline" size={20} color={Colors.leafGreen} />
+        {/* Quiet Cut-off Rule */}
+        <View style={styles.noticeRow}>
+          <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
           <Text style={styles.noticeText}>
-            Attendance cut-off is strictly 15 minutes after session starts.
+            Attendance cut-off is 15 minutes after session start.
           </Text>
         </View>
       </ScrollView>
 
-      {/* ── Edit Profile Modal ── */}
+      {/* Edit Profile Modal */}
       <Modal
         visible={showEditModal}
         transparent
@@ -293,18 +290,13 @@ export default function DashboardScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={styles.editModalHeader}>
-              <View style={styles.editAvatarMini}>
-                <Ionicons name="person" size={20} color={Colors.white} />
-              </View>
-              <Text style={styles.modalTitle}>Edit Student Profile</Text>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Edit student profile</Text>
+              <Text style={styles.modalIdHint}>{studentId}</Text>
             </View>
 
-            <Text style={styles.modalIdHint}>Student ID: {studentId}</Text>
-
-            {/* Full Name Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Full Name</Text>
+              <Text style={styles.inputLabel}>Full name</Text>
               <TextInput
                 style={styles.textInput}
                 value={editName}
@@ -314,7 +306,6 @@ export default function DashboardScreen() {
               />
             </View>
 
-            {/* Course Selector */}
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Course</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -343,7 +334,6 @@ export default function DashboardScreen() {
               </ScrollView>
             </View>
 
-            {/* Section Selector */}
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Section</Text>
               <View style={styles.chipRow}>
@@ -370,7 +360,6 @@ export default function DashboardScreen() {
               </View>
             </View>
 
-            {/* Action Buttons */}
             <View style={styles.modalButtonRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
@@ -385,14 +374,14 @@ export default function DashboardScreen() {
                 onPress={handleSaveProfile}
                 activeOpacity={0.85}
               >
-                <Text style={styles.modalSaveText}>Save Changes</Text>
+                <Text style={styles.modalSaveText}>Save changes</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* ── Custom Logout Confirmation Modal ── */}
+      {/* Logout Confirmation Modal */}
       <Modal
         visible={showLogoutModal}
         transparent
@@ -401,14 +390,15 @@ export default function DashboardScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={styles.modalIconCircle}>
-              <Ionicons name="log-out" size={32} color={Colors.absent} />
+            <View style={styles.logoutHeader}>
+              <View style={styles.modalIconBox}>
+                <Ionicons name="log-out-outline" size={24} color={Colors.absent} />
+              </View>
+              <Text style={styles.modalTitle}>End session</Text>
+              <Text style={styles.modalSubtitle}>
+                Return to the welcome screen? Your saved attendance records remain stored.
+              </Text>
             </View>
-
-            <Text style={styles.modalTitle}>Log Out</Text>
-            <Text style={styles.modalSubtitle}>
-              Are you sure you want to end your session and return to the welcome screen?
-            </Text>
 
             <View style={styles.modalButtonRow}>
               <TouchableOpacity
@@ -424,7 +414,7 @@ export default function DashboardScreen() {
                 onPress={confirmLogout}
                 activeOpacity={0.85}
               >
-                <Text style={styles.modalConfirmText}>Log Out</Text>
+                <Text style={styles.modalConfirmText}>Log out</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -443,7 +433,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
 
   // Top Bar
@@ -451,7 +441,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.xs,
   },
   topBarActions: {
     flexDirection: 'row',
@@ -459,197 +448,172 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   greeting: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.xxl,
-    fontWeight: '700',
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.6,
   },
   headerSubtitle: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    fontWeight: '500',
+    color: Colors.textMuted,
+    marginTop: 2,
   },
   actionIconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: Radius.pill,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
     backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadow.card,
   },
 
-  // Live Clock Card
-  clockCard: {
+  // Dose Ink Band Clock
+  clockBand: {
     backgroundColor: Colors.darkGreen,
     borderRadius: Radius.lg,
     padding: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.md,
-    ...Shadow.button,
-  },
-  clockIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   clockTextContainer: {
     flex: 1,
+    gap: 2,
   },
   liveTimeText: {
+    fontFamily: FontFamily.monoMedium,
     fontSize: FontSize.xl,
-    fontWeight: '700',
     color: Colors.white,
-    letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
   },
   liveDateText: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
+    color: Colors.mintSoft,
   },
-  livePill: {
+  clockTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 8,
+    gap: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 232, 216, 0.25)',
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
-    borderRadius: Radius.pill,
   },
-  pulsingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00E676',
-  },
-  livePillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.white,
-    letterSpacing: 0.5,
+  clockTagText: {
+    fontFamily: FontFamily.mono,
+    fontSize: FontSize.xs,
+    color: Colors.mintSoft,
   },
 
-  // Section Header
+  // Section Headers
   sectionHeaderRow: {
-    marginTop: Spacing.xs,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
+    marginBottom: -Spacing.sm,
   },
   sectionTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.md,
-    fontWeight: '700',
     color: Colors.textPrimary,
+    letterSpacing: -0.2,
   },
-  viewHistoryLink: {
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.leafGreen,
-  },
-  editProfileChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.lightGreen,
-    paddingHorizontal: 10,
+  textAction: {
     paddingVertical: 4,
-    borderRadius: Radius.pill,
   },
-  editProfileChipText: {
+  textActionLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '700',
     color: Colors.leafGreen,
   },
 
-  // Stats
-  statsRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  statBox: {
-    flex: 1,
+  // Stats Ledger (one sheet, hairline vertical dividers)
+  statsLedger: {
     backgroundColor: Colors.white,
-    borderRadius: Radius.md,
-    paddingVertical: Spacing.md,
-    alignItems: 'center',
-    gap: 4,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    ...Shadow.card,
+    borderColor: Colors.rule,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
   },
   statValue: {
-    fontSize: FontSize.lg,
-    fontWeight: '700',
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xl,
     color: Colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
   statLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  vertDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: Colors.rule,
   },
 
-  // Scan Section
-  scanSection: {
-    marginTop: Spacing.xs,
-  },
-
-  // History Card Button
-  historyCardButton: {
-    backgroundColor: Colors.white,
+  // History Tinted Well (no border)
+  historyWell: {
+    backgroundColor: Colors.creamWhite,
     borderRadius: Radius.lg,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.card,
   },
-  historyIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.lightGreen,
+  historyIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   historyBtnTitle: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.md,
-    fontWeight: '700',
     color: Colors.textPrimary,
   },
   historyBtnSubtitle: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    marginTop: 2,
+    color: Colors.textMuted,
   },
 
-  // Notice
-  noticeCard: {
+  // Quiet Notice
+  noticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.lightGreen,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.leafGreen,
+    paddingTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.rule,
   },
   noticeText: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
-    color: Colors.textPrimary,
+    color: Colors.textMuted,
     flex: 1,
-    lineHeight: 18,
   },
 
-  // Modals Common Styles
+  // Modals
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: Colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Spacing.xl,
@@ -657,146 +621,146 @@ const styles = StyleSheet.create({
   modalCard: {
     backgroundColor: Colors.white,
     borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     padding: Spacing.xl,
-    alignItems: 'center',
     width: '100%',
-    maxWidth: 360,
-    ...Shadow.card,
+    maxWidth: 380,
+    gap: Spacing.md,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.rule,
   },
   modalTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.lg,
-    fontWeight: '700',
     color: Colors.textPrimary,
-  },
-  modalSubtitle: {
-    fontSize: FontSize.sm,
-    color: Colors.olive,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: Spacing.xl,
-    marginTop: Spacing.xs,
+    letterSpacing: -0.3,
   },
   modalIdHint: {
+    fontFamily: FontFamily.mono,
     fontSize: FontSize.xs,
-    color: Colors.olive,
-    fontWeight: '600',
-    marginBottom: Spacing.md,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
-  editModalHeader: {
-    flexDirection: 'row',
+  logoutHeader: {
     alignItems: 'center',
-    gap: Spacing.sm,
-    marginBottom: 4,
+    gap: Spacing.xs,
   },
-  editAvatarMini: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.leafGreen,
+  modalIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.absentBg,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: Spacing.xs,
+  },
+  modalSubtitle: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   inputGroup: {
     width: '100%',
-    marginBottom: Spacing.md,
-    gap: 4,
+    gap: Spacing.xs,
   },
   inputLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginLeft: 2,
+    color: Colors.textSecondary,
   },
   textInput: {
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.beige,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     height: 48,
+    fontFamily: FontFamily.body,
     fontSize: FontSize.md,
     color: Colors.textPrimary,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rule,
   },
   chipRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   modalChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.creamWhite,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    backgroundColor: Colors.beige,
   },
   modalChipSelected: {
-    backgroundColor: Colors.leafGreen,
+    backgroundColor: Colors.mintSoft,
     borderColor: Colors.leafGreen,
   },
   modalChipText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   modalChipTextSelected: {
-    color: Colors.white,
+    color: Colors.textPrimary,
   },
   modalButtonRow: {
     flexDirection: 'row',
     gap: Spacing.md,
     width: '100%',
-    marginTop: Spacing.md,
+    marginTop: Spacing.xs,
   },
   modalCancelBtn: {
     flex: 1,
     height: 48,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.white,
   },
   modalCancelText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   modalSaveBtn: {
     flex: 1.2,
     height: 48,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Colors.leafGreen,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadow.button,
   },
   modalSaveText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '700',
     color: Colors.white,
-  },
-  modalIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.absentBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.md,
   },
   modalConfirmBtn: {
     flex: 1,
     height: 48,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Colors.absent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalConfirmText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '700',
     color: Colors.white,
   },
 });
