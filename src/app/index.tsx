@@ -4,10 +4,12 @@
 // Design: Hallmark Dose (Warm Morning Paper + Stamped Register Slip)
 // ============================================================
 
+import { loadSessionRequest } from '@/store/authSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { Ionicons } from '@expo/vector-icons';
-import * as SplashScreen from 'expo-splash-screen';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -18,12 +20,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
 // ── QR Mark with animated scan line ────────────────────────
 function AnimatedQRMark() {
-  const scanAnim = useRef(new Animated.Value(0)).current;
+    const [scanAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -85,9 +88,20 @@ function AnimatedQRMark() {
 }
 
 export default function WelcomeScreen() {
-  const fadeAnim = useRef(new Animated.Value(0.85)).current;
-  const slideAnim = useRef(new Animated.Value(12)).current;
+    const dispatch = useDispatch<AppDispatch>();
+  const { profile } = useSelector((state: RootState) => state.auth);
+  const [fadeAnim] = useState(() => new Animated.Value(0.85));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
+  useEffect(() => {
+    dispatch(loadSessionRequest());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (profile) {
+      router.replace('/dashboard');
+    }
+  }, [profile]);
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
     Animated.parallel([

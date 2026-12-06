@@ -20,10 +20,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDispatch, useSelector } from 'react-redux';
+
 import { ScanButton } from '@/components/ScanButton';
 import { StudentCard } from '@/components/StudentCard';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useAttendance } from '@/context/attendance-context';
+import { fetchAttendanceRequest } from '@/store/attendanceSlice';
+import { logoutRequest, updateProfileRequest } from '@/store/authSlice';
+import { AppDispatch, RootState } from '@/store/store';
 
 const COURSES = [
   'BS Information Technology',
@@ -42,17 +46,14 @@ export default function DashboardScreen() {
     section?: string;
   }>();
 
-  const studentId = params.studentId || '2024305392';
+  const dispatch = useDispatch<AppDispatch>();
+  const profile = useSelector((state: RootState) => state.auth.profile);
+  const stats = useSelector((state: RootState) => state.attendance.stats);
 
-  const [currentName, setCurrentName] = useState(
-    params.studentName || 'Joebelle Dumapias'
-  );
-  const [currentCourse, setCurrentCourse] = useState(
-    params.course || COURSES[0]
-  );
-  const [currentSection, setCurrentSection] = useState(
-    params.section || SECTIONS[0]
-  );
+  const studentId = profile?.studentId || params.studentId || '';
+  const currentName = profile?.studentName || params.studentName || 'Student';
+  const currentCourse = profile?.course || params.course || COURSES[0];
+  const currentSection = profile?.section || params.section || SECTIONS[0];
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState(currentName);
@@ -61,13 +62,11 @@ export default function DashboardScreen() {
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const { stats, loadRecordsForStudent } = useAttendance();
-
   useEffect(() => {
-    if (studentId) {
-      loadRecordsForStudent(studentId);
+    if (profile?.studentId) {
+      dispatch(fetchAttendanceRequest());
     }
-  }, [studentId, loadRecordsForStudent]);
+  }, [profile?.studentId, dispatch]);
 
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -104,9 +103,13 @@ export default function DashboardScreen() {
       Alert.alert('Validation', 'Please enter a valid student name.');
       return;
     }
-    setCurrentName(editName.trim());
-    setCurrentCourse(editCourse);
-    setCurrentSection(editSection);
+    dispatch(
+      updateProfileRequest({
+        studentName: editName.trim(),
+        course: editCourse,
+        section: editSection,
+      })
+    );
     setShowEditModal(false);
   }
 
@@ -116,6 +119,7 @@ export default function DashboardScreen() {
 
   function confirmLogout() {
     setShowLogoutModal(false);
+    dispatch(logoutRequest());
     router.replace('/');
   }
 
@@ -141,8 +145,10 @@ export default function DashboardScreen() {
       >
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <View>
-            <Text style={styles.greeting}>Attendance register</Text>
+          <View style={styles.topBarTitleCol}>
+            <Text style={styles.greeting} numberOfLines={1}>
+              Attendance register
+            </Text>
             <Text style={styles.headerSubtitle}>Group 5, CS101</Text>
           </View>
 
@@ -441,17 +447,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  topBarTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   topBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    flexShrink: 0,
   },
   greeting: {
     fontFamily: FontFamily.display,
-    fontSize: FontSize.xxl,
+    fontSize: FontSize.xl,
     color: Colors.textPrimary,
-    letterSpacing: -0.6,
+    letterSpacing: -0.5,
   },
   headerSubtitle: {
     fontFamily: FontFamily.body,

@@ -20,9 +20,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDispatch, useSelector } from 'react-redux';
+
 import { QRScanner } from '@/components/QRScanner';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useAttendance } from '@/context/attendance-context';
+import { createAttendanceRequest } from '@/store/attendanceSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { AttendanceRecord } from '@/types/attendance';
 
 // ── Smart QR Parser ──────────────────────────────────────────
@@ -33,15 +36,11 @@ interface ParsedQR {
   raw: string;
 }
 
-function parseQRData(raw: string): ParsedQR {
+function parseQRData(raw: string): ParsedQR | null {
   const trimmed = (raw || '').trim();
 
   if (!trimmed) {
-    return {
-      subject: 'General Class',
-      formatType: 'Unknown Format',
-      raw,
-    };
+    return null;
   }
 
   // 1. System Prefix format
@@ -130,27 +129,6 @@ function parseQRData(raw: string): ParsedQR {
           raw: trimmed,
         };
       }
-
-      const pathSegments = urlObj.pathname.split('/').filter(Boolean);
-      if (pathSegments.length > 0) {
-        const lastSegment = decodeURIComponent(pathSegments[pathSegments.length - 1]);
-        if (lastSegment.length > 0 && lastSegment.length <= 40) {
-          const readable = lastSegment.replace(/[-_]/g, ' ').trim();
-          return {
-            subject: readable.toUpperCase(),
-            formatType: 'Online Web QR',
-            details: urlObj.hostname,
-            raw: trimmed,
-          };
-        }
-      }
-
-      return {
-        subject: urlObj.hostname.replace('www.', ''),
-        formatType: 'Online Web QR',
-        details: trimmed.length > 40 ? trimmed.substring(0, 40) + '...' : trimmed,
-        raw: trimmed,
-      };
     } catch {
       // URL parse failed, continue
     }
@@ -166,35 +144,14 @@ function parseQRData(raw: string): ParsedQR {
     };
   }
 
-  // 5. Delimited text
-  if (trimmed.includes('|') || trimmed.includes(';') || trimmed.includes(',')) {
-    const delimiter = trimmed.includes('|') ? '|' : trimmed.includes(';') ? ';' : ',';
-    const segments = trimmed
-      .split(delimiter)
-      .map((s) => s.trim())
-      .filter(Boolean);
+  return null;
+}
 
-    if (segments.length > 0 && segments[0].length <= 50) {
-      return {
-        subject: segments[0],
-        formatType: 'Delimited QR Code',
-        details: segments.slice(1).join(', ') || undefined,
-        raw: trimmed,
-      };
-    }
-  }
-
-  // 6. Plain Text
-  const firstLine = trimmed.split(/[\r\n]+/)[0].trim();
-  const cleanSubject =
-    firstLine.length > 45 ? `${firstLine.substring(0, 42)}...` : firstLine;
-
-  return {
-    subject: cleanSubject || 'General Attendance',
-    formatType: 'Online QR Code',
-    details: trimmed.length > 45 ? `${trimmed.substring(0, 45)}...` : undefined,
-    raw: trimmed,
-  };
+// shortcut: uses 8:15 AM local cutoff because QR payloads carry no class start time
+function computeStatus(now: Date): 'present' | 'late' {
+  return now.getHours() > 8 || (now.getHours() === 8 && now.getMinutes() > 15)
+    ? 'late'
+    : 'present';
 }
 
 export default function ScannerScreen() {
@@ -210,10 +167,11 @@ export default function ScannerScreen() {
     section?: string;
   }>();
 
-  const { addRecord, records } = useAttendance();
+  const dispatch = useDispatch<AppDispatch>();
+  const profile = useSelector((state: RootState) => state.auth.profile);
+  const records = useSelector((state: RootState) => state.attendance.records);
   const [scanning, setScanning] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  const [showSuccess, setShowSuccess] = useState(false);
   const [showDuplicate, setShowDuplicate] = useState(false);
 
   const [scannedInfo, setScannedInfo] = useState<ParsedQR | null>(null);
@@ -222,21 +180,29 @@ export default function ScannerScreen() {
   const isProcessingRef = useRef(false);
 
   const handleScanned = useCallback(
-    async (rawCode: string) => {
+    (rawCode: string) => {
       if (isProcessingRef.current) return;
       isProcessingRef.current = true;
       setScanning(false);
 
-      if (!rawCode || !rawCode.trim()) {
-        setErrorMsg('Scanned QR code is empty or unreadable. Try again.');
+      const parsed = parseQRData(rawCode);
+      if (!parsed) {
         isProcessingRef.current = false;
+        router.replace({
+          pathname: '/attendance-result',
+          params: { status: 'invalid' },
+        });
         return;
       }
-
-      const parsed = parseQRData(rawCode);
       setScannedInfo(parsed);
 
-      const targetStudentId = String(studentId || '').trim();
+      const activeId = profile?.studentId || String(studentId || '');
+      const activeName = profile?.studentName || String(studentName || 'Student');
+      const activeCourse =
+        profile?.course || String(course || 'BS Information Technology');
+      const activeSection = profile?.section || String(section || 'IT-3A');
+
+      const targetStudentId = activeId.trim();
       const currentSubject = parsed.subject.trim().toLowerCase();
       const todayDate = new Date().toISOString().split('T')[0];
 
@@ -261,29 +227,51 @@ export default function ScannerScreen() {
         return;
       }
 
-      try {
-        await addRecord({
-          studentName: String(studentName || 'Student'),
-          studentId: String(studentId || '2024-00000'),
-          course: String(course || 'BS Information Technology'),
-          section: String(section || 'IT-3A'),
-          status: 'present',
+      const now = new Date();
+      const status = computeStatus(now);
+      const dateStr = now.toLocaleDateString('en-PH', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+      const timeStr = now.toLocaleTimeString('en-PH', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+
+      dispatch(
+        createAttendanceRequest({
+          studentName: activeName,
+          studentId: activeId,
+          course: activeCourse,
+          section: activeSection,
+          status,
           subject: parsed.subject,
-        });
-      } catch (err) {
-        console.warn('Failed to save record to storage:', err);
-      }
+        })
+      );
 
       setErrorMsg('');
-      setShowSuccess(true);
       isProcessingRef.current = false;
+      router.replace({
+        pathname: '/attendance-result',
+        params: {
+          studentName: activeName,
+          studentId: activeId,
+          course: activeCourse,
+          section: activeSection,
+          subject: parsed.subject,
+          status,
+          date: dateStr,
+          time: timeStr,
+        },
+      });
     },
-    [studentName, studentId, course, section, records, addRecord]
+    [profile, studentName, studentId, course, section, records, dispatch]
   );
 
   function resetScan() {
     isProcessingRef.current = false;
-    setShowSuccess(false);
     setShowDuplicate(false);
     setExistingDuplicate(null);
     setScannedInfo(null);
@@ -297,7 +285,6 @@ export default function ScannerScreen() {
 
   function goToHistory() {
     setShowDuplicate(false);
-    setShowSuccess(false);
     router.push({
       pathname: '/history',
       params: {
@@ -387,73 +374,6 @@ export default function ScannerScreen() {
           </TouchableOpacity>
         )}
       </View>
-
-      {/* Success Confirmation Slip Modal */}
-      <Modal visible={showSuccess} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.slipTop}>
-              <View style={styles.slipTitleCol}>
-                <Text style={styles.modalEyebrow}>Recorded</Text>
-                <Text style={styles.modalSubject} numberOfLines={2}>
-                  {scannedInfo?.subject || 'CS101'}
-                </Text>
-              </View>
-
-              <View style={styles.presentStamp}>
-                <Text style={styles.presentStampText}>Present</Text>
-              </View>
-            </View>
-
-            <View style={styles.dashedRule} />
-
-            {/* Flat hairline rows inside modal — no nested card */}
-            <View style={styles.slipRows}>
-              <View style={styles.slipRow}>
-                <Text style={styles.slipKey}>Student</Text>
-                <Text style={styles.slipVal}>{String(studentName)}</Text>
-              </View>
-              <View style={styles.slipRow}>
-                <Text style={styles.slipKey}>Student ID</Text>
-                <Text style={styles.slipValMono}>{String(studentId || 'N/A')}</Text>
-              </View>
-              <View style={styles.slipRow}>
-                <Text style={styles.slipKey}>Course</Text>
-                <Text style={styles.slipVal} numberOfLines={1}>
-                  {String(course || 'BSIT')} ({String(section || 'Regular')})
-                </Text>
-              </View>
-              {scannedInfo?.formatType && (
-                <View style={styles.slipRow}>
-                  <Text style={styles.slipKey}>Format</Text>
-                  <Text style={styles.slipValMono}>
-                    {scannedInfo.formatType}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.scanAnotherBtn}
-                onPress={resetScan}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="scan-outline" size={18} color={Colors.white} />
-                <Text style={styles.scanAnotherText}>Scan another</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.dashboardBtn}
-                onPress={goToDashboard}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.dashboardBtnText}>Back to dashboard</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* Duplicate Scan Modal */}
       <Modal visible={showDuplicate} transparent animationType="fade">
@@ -580,8 +500,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.lg,
     gap: Spacing.md,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopWidth: 1,
+    borderTopColor: Colors.rule,
   },
   hintBox: {
     flexDirection: 'row',
