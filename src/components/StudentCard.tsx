@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   avatar: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Colors.creamWhite,
     borderWidth: 1,
@@ -110,11 +110,12 @@ const styles = StyleSheet.create({
   avatarText: {
     color: Colors.textPrimary,
     fontFamily: FontFamily.display,
-    fontSize: FontSize.md,
+    fontSize: FontSize.sm,
     fontVariant: ['tabular-nums'],
   },
   nameContainer: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   nameRow: {
@@ -124,7 +125,7 @@ const styles = StyleSheet.create({
   },
   studentName: {
     fontFamily: FontFamily.display,
-    fontSize: FontSize.lg,
+    fontSize: FontSize.md,
     color: Colors.textPrimary,
     letterSpacing: -0.3,
     flexShrink: 1,

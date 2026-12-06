@@ -4,9 +4,11 @@
 // Design: Hallmark Dose (Warm Morning Paper + Moulded Controls)
 // ============================================================
 
+import { clearAuthError, loginRequest, registerRequest } from '@/store/authSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -21,9 +23,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { loginStudent, registerStudent } from '@/services/auth-storage';
 
 const COURSES = [
   'BS Information Technology',
@@ -160,29 +162,46 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const shakeAnim = useRef(new Animated.Value(0)).current;
+    const dispatch = useDispatch<AppDispatch>();
+  const { profile, loading: isLoading, error: authError } = useSelector(
+    (state: RootState) => state.auth
+  );
+  const [localError, setError] = useState('');
+  const error = localError || authError || '';
+  const [shakeAnim] = useState(() => new Animated.Value(0));
 
-  function shake() {
+  const shake = useCallback(() => {
     Animated.sequence([
       Animated.timing(shakeAnim, { toValue: 8, duration: 55, useNativeDriver: true }),
       Animated.timing(shakeAnim, { toValue: -8, duration: 55, useNativeDriver: true }),
       Animated.timing(shakeAnim, { toValue: 5, duration: 55, useNativeDriver: true }),
       Animated.timing(shakeAnim, { toValue: 0, duration: 55, useNativeDriver: true }),
     ]).start();
-  }
+  }, [shakeAnim]);
 
-  async function handleSubmit() {
+  useEffect(() => {
+    if (authError) {
+      shake();
+    }
+  }, [authError, shake]);
+
+  useEffect(() => {
+    if (profile) {
+      router.replace('/dashboard');
+    }
+  }, [profile]);
+
+   function handleSubmit() {
     setError('');
+    dispatch(clearAuthError());
 
     if (!studentId.trim()) {
       setError('Please enter your Student ID #.');
       shake();
       return;
     }
-    if (!password.trim()) {
-      setError(mode === 'login' ? 'Please enter your password.' : 'Please create a password.');
+    if (password.trim().length < 6) {
+      setError('Password must be at least 6 characters.');
       shake();
       return;
     }
@@ -192,59 +211,23 @@ export default function LoginScreen() {
       return;
     }
 
-    setIsLoading(true);
-
     if (mode === 'login') {
-      const result = await loginStudent({
-        studentId: studentId.trim(),
-        password: password.trim(),
-      });
-
-      setIsLoading(false);
-
-      if (!result.success) {
-        setError(result.error || 'Login failed. Please try again.');
-        shake();
-        return;
-      }
-
-      const profile = result.profile!;
-      router.replace({
-        pathname: '/dashboard',
-        params: {
-          studentId: profile.studentId,
-          studentName: profile.studentName,
-          course: profile.course,
-          section: profile.section,
-        },
-      });
+      dispatch(
+        loginRequest({
+          studentId: studentId.trim(),
+          password: password.trim(),
+        })
+      );
     } else {
-      const result = await registerStudent({
-        studentId: studentId.trim(),
-        password: password.trim(),
-        studentName: studentName.trim() || `Student ${studentId.trim()}`,
-        course,
-        section,
-      });
-
-      setIsLoading(false);
-
-      if (!result.success) {
-        setError(result.error || 'Registration failed. Please try again.');
-        shake();
-        return;
-      }
-
-      const profile = result.profile!;
-      router.replace({
-        pathname: '/dashboard',
-        params: {
-          studentId: profile.studentId,
-          studentName: profile.studentName,
-          course: profile.course,
-          section: profile.section,
-        },
-      });
+      dispatch(
+        registerRequest({
+          studentId: studentId.trim(),
+          password: password.trim(),
+          studentName: studentName.trim() || `Student ${studentId.trim()}`,
+          course,
+          section,
+        })
+      );
     }
   }
 

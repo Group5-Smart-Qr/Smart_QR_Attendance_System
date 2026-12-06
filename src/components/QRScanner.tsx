@@ -8,7 +8,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   StyleSheet,
@@ -28,7 +28,7 @@ interface QRScannerProps {
 
 export function QRScanner({ onScanned, active }: QRScannerProps) {
   const [permission, requestPermission] = useCameraPermissions();
-  const scanLineAnim = useRef(new Animated.Value(0)).current;
+ const [scanLineAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!active) {
