@@ -9,7 +9,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
   StatusBar,
@@ -24,7 +24,10 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import { QRScanner } from '@/components/QRScanner';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { createAttendanceRequest } from '@/store/attendanceSlice';
+import {
+  clearAttendanceError,
+  createAttendanceRequest,
+} from '@/store/attendanceSlice';
 import { AppDispatch, RootState } from '@/store/store';
 import { AttendanceRecord } from '@/types/attendance';
 
@@ -33,6 +36,8 @@ interface ParsedQR {
   subject: string;
   formatType: string;
   details?: string;
+  startTime?: string;
+  status?: 'present' | 'late';
   raw: string;
 }
 
@@ -94,6 +99,11 @@ function parseQRData(raw: string): ParsedQR | null {
           subject: String(candidateSubject).trim(),
           formatType: 'Online JSON QR',
           details: extraInfo || undefined,
+          startTime: typeof parsed.startTime === 'string' ? parsed.startTime.trim() : undefined,
+          status:
+            parsed.status === 'present' || parsed.status === 'late'
+              ? parsed.status
+              : undefined,
           raw: trimmed,
         };
       }
@@ -147,11 +157,13 @@ function parseQRData(raw: string): ParsedQR | null {
   return null;
 }
 
-// shortcut: uses 8:15 AM local cutoff because QR payloads carry no class start time
-function computeStatus(now: Date): 'present' | 'late' {
-  return now.getHours() > 8 || (now.getHours() === 8 && now.getMinutes() > 15)
-    ? 'late'
-    : 'present';
+function computeStatus(now: Date, parsed: ParsedQR): 'present' | 'late' {
+  if (parsed.status) return parsed.status;
+  const match = parsed.startTime?.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return 'present';
+  const startMinutes = Number(match[1]) * 60 + Number(match[2]);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return nowMinutes > startMinutes + 15 ? 'late' : 'present';
 }
 
 export default function ScannerScreen() {
@@ -170,14 +182,43 @@ export default function ScannerScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const profile = useSelector((state: RootState) => state.auth.profile);
   const records = useSelector((state: RootState) => state.attendance.records);
+  const attendanceLoading = useSelector(
+    (state: RootState) => state.attendance.loading
+  );
+  const attendanceError = useSelector((state: RootState) => state.attendance.error);
   const [scanning, setScanning] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [showDuplicate, setShowDuplicate] = useState(false);
 
   const [scannedInfo, setScannedInfo] = useState<ParsedQR | null>(null);
   const [existingDuplicate, setExistingDuplicate] = useState<AttendanceRecord | null>(null);
+  const pendingScanRef = useRef<{
+    studentName: string;
+    studentId: string;
+    course: string;
+    section: string;
+    subject: string;
+    status: 'present' | 'late';
+    date: string;
+    time: string;
+  } | null>(null);
 
   const isProcessingRef = useRef(false);
+  const displayError = errorMsg || attendanceError || '';
+
+  useEffect(() => {
+    if (!pendingScanRef.current || attendanceLoading) return;
+    const scanParams = pendingScanRef.current;
+    pendingScanRef.current = null;
+    isProcessingRef.current = false;
+
+    if (attendanceError) return;
+
+    router.replace({
+      pathname: '/attendance-result',
+      params: scanParams,
+    });
+  }, [attendanceLoading, attendanceError]);
 
   const handleScanned = useCallback(
     (rawCode: string) => {
@@ -204,7 +245,9 @@ export default function ScannerScreen() {
 
       const targetStudentId = activeId.trim();
       const currentSubject = parsed.subject.trim().toLowerCase();
-      const todayDate = new Date().toISOString().split('T')[0];
+      const todayDate = new Date().toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Manila',
+      });
 
       const duplicateFound = records.find((rec) => {
         const isSameStudent =
@@ -228,7 +271,7 @@ export default function ScannerScreen() {
       }
 
       const now = new Date();
-      const status = computeStatus(now);
+      const status = computeStatus(now, parsed);
       const dateStr = now.toLocaleDateString('en-PH', {
         year: 'numeric',
         month: 'long',
@@ -240,6 +283,18 @@ export default function ScannerScreen() {
         hour12: true,
       });
 
+      setErrorMsg('');
+      dispatch(clearAttendanceError());
+      pendingScanRef.current = {
+        studentName: activeName,
+        studentId: activeId,
+        course: activeCourse,
+        section: activeSection,
+        subject: parsed.subject,
+        status,
+        date: dateStr,
+        time: timeStr,
+      };
       dispatch(
         createAttendanceRequest({
           studentName: activeName,
@@ -250,32 +305,18 @@ export default function ScannerScreen() {
           subject: parsed.subject,
         })
       );
-
-      setErrorMsg('');
-      isProcessingRef.current = false;
-      router.replace({
-        pathname: '/attendance-result',
-        params: {
-          studentName: activeName,
-          studentId: activeId,
-          course: activeCourse,
-          section: activeSection,
-          subject: parsed.subject,
-          status,
-          date: dateStr,
-          time: timeStr,
-        },
-      });
     },
     [profile, studentName, studentId, course, section, records, dispatch]
   );
 
   function resetScan() {
     isProcessingRef.current = false;
+    pendingScanRef.current = null;
     setShowDuplicate(false);
     setExistingDuplicate(null);
     setScannedInfo(null);
     setErrorMsg('');
+    dispatch(clearAttendanceError());
     setScanning(true);
   }
 
@@ -333,7 +374,7 @@ export default function ScannerScreen() {
 
       {/* Bottom Morning Paper Panel */}
       <View style={styles.bottomPanel}>
-        {errorMsg ? (
+        {displayError ? (
           <View
             style={[
               styles.noticeBox,
@@ -351,7 +392,7 @@ export default function ScannerScreen() {
                 { color: showDuplicate ? Colors.late : Colors.absent },
               ]}
             >
-              {errorMsg}
+              {displayError}
             </Text>
           </View>
         ) : (
