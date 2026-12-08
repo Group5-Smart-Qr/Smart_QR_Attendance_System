@@ -48,6 +48,7 @@ export default function DashboardScreen() {
 
   const dispatch = useDispatch<AppDispatch>();
   const profile = useSelector((state: RootState) => state.auth.profile);
+  const authLoading = useSelector((state: RootState) => state.auth.loading);
   const stats = useSelector((state: RootState) => state.attendance.stats);
 
   const studentId = profile?.studentId || params.studentId || '';
@@ -61,6 +62,13 @@ export default function DashboardScreen() {
   const [editSection, setEditSection] = useState(currentSection);
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (loggingOut && !authLoading && !profile) {
+      router.replace('/');
+    }
+  }, [loggingOut, authLoading, profile]);
 
   useEffect(() => {
     if (profile?.studentId) {
@@ -119,8 +127,8 @@ export default function DashboardScreen() {
 
   function confirmLogout() {
     setShowLogoutModal(false);
+    setLoggingOut(true);
     dispatch(logoutRequest());
-    router.replace('/');
   }
 
   function handleScanPress() {

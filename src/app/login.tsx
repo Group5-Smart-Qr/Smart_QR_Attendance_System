@@ -279,6 +279,7 @@ export default function LoginScreen() {
               onPress={() => {
                 setMode('login');
                 setError('');
+                dispatch(clearAuthError());
               }}
               activeOpacity={0.8}
             >
@@ -300,6 +301,7 @@ export default function LoginScreen() {
               onPress={() => {
                 setMode('register');
                 setError('');
+                dispatch(clearAuthError());
               }}
               activeOpacity={0.8}
             >
