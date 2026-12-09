@@ -54,11 +54,12 @@ export async function createAttendanceRecord(input: {
             section: input.section,
             subject: (input.subject || 'CS101').trim(),
             status: input.status,
-            date: now.toISOString().split('T')[0],
+            date: now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }),
             time: now.toLocaleTimeString('en-US', {
                 hour: '2-digit',
                 minute: '2-digit',
                 hour12: true,
+                timeZone: 'Asia/Manila',
             }),
         })
         .select()
