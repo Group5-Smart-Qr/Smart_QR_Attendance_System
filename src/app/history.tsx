@@ -27,7 +27,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { AttendanceCard } from '@/components/AttendanceCard';
-import { StatusMessage } from '@/components/StatusMessage';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import {
   clearAttendanceRequest,
@@ -282,13 +281,9 @@ export default function HistoryScreen() {
         </View>
       ) : filteredRecords.length === 0 ? (
         <View style={styles.emptyContainer}>
-          {activeFilter !== 'all' ? (
-            <StatusMessage status={activeFilter} />
-          ) : (
-            <View style={styles.emptyIconBox}>
-              <Ionicons name="calendar-outline" size={32} color={Colors.leafGreen} />
-            </View>
-          )}
+          <View style={styles.emptyIconBox}>
+            <Ionicons name="calendar-outline" size={32} color={Colors.leafGreen} />
+          </View>
           <Text style={styles.emptyTitle}>No records found</Text>
           <Text style={styles.emptySubtitle}>
             {activeFilter === 'all'
@@ -589,19 +584,20 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   input: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rule,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
+    fontFamily: FontFamily.body,
     fontSize: FontSize.md,
     color: Colors.textPrimary,
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.beige,
   },
   statusRow: {
     flexDirection: 'row',
@@ -611,16 +607,16 @@ const styles = StyleSheet.create({
   statusChip: {
     flex: 1,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rule,
     alignItems: 'center',
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.beige,
   },
   statusChipText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   modalActions: {
     flexDirection: 'row',
@@ -630,26 +626,26 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     paddingVertical: Spacing.md,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.rule,
     alignItems: 'center',
   },
   cancelBtnText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   saveBtn: {
     flex: 1,
     paddingVertical: Spacing.md,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Colors.leafGreen,
     alignItems: 'center',
   },
   saveBtnText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
     color: Colors.white,
   },
 });
