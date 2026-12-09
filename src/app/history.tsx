@@ -29,6 +29,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AttendanceCard } from '@/components/AttendanceCard';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import {
+  clearAttendanceError,
   clearAttendanceRequest,
   createAttendanceRequest,
   deleteAttendanceRequest,
@@ -67,6 +68,9 @@ export default function HistoryScreen() {
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [subjectInput, setSubjectInput] = useState('');
   const [statusInput, setStatusInput] = useState<AttendanceStatus>('present');
+  const [confirmAction, setConfirmAction] = useState<
+    { type: 'delete'; record: AttendanceRecord } | { type: 'clear' } | null
+  >(null);
 
   useEffect(() => {
     dispatch(fetchAttendanceRequest());
@@ -78,6 +82,7 @@ export default function HistoryScreen() {
   }, [records, activeFilter]);
 
   function openAddModal() {
+    dispatch(clearAttendanceError());
     setEditingRecord(null);
     setSubjectInput('');
     setStatusInput('present');
@@ -85,6 +90,7 @@ export default function HistoryScreen() {
   }
 
   function openEditModal(record: AttendanceRecord) {
+    dispatch(clearAttendanceError());
     setEditingRecord(record);
     setSubjectInput(record.subject);
     setStatusInput(record.status);
@@ -122,38 +128,22 @@ export default function HistoryScreen() {
   }
 
   function handleDeleteRecord(record: AttendanceRecord) {
-    Alert.alert(
-      'Delete Record',
-      `Delete attendance for "${record.subject}" on ${record.date}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => dispatch(deleteAttendanceRequest(record.id)),
-        },
-      ]
-    );
+    setConfirmAction({ type: 'delete', record });
   }
 
   function handleClearAll() {
-    if (records.length === 0) {
-      Alert.alert('Empty History', 'There are no attendance records to clear.');
-      return;
-    }
+    if (records.length === 0) return;
+    setConfirmAction({ type: 'clear' });
+  }
 
-    Alert.alert(
-      'Clear History',
-      'Are you sure you want to delete all of your attendance records? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear All',
-          style: 'destructive',
-          onPress: () => dispatch(clearAttendanceRequest()),
-        },
-      ]
-    );
+  function handleConfirmAction() {
+    if (!confirmAction) return;
+    if (confirmAction.type === 'delete') {
+      dispatch(deleteAttendanceRequest(confirmAction.record.id));
+    } else {
+      dispatch(clearAttendanceRequest());
+    }
+    setConfirmAction(null);
   }
 
   const renderItem = ({ item }: { item: AttendanceRecord }) => (
@@ -379,6 +369,54 @@ export default function HistoryScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Delete / Clear All Confirmation Modal ── */}
+      <Modal
+        visible={confirmAction !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmAction(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.confirmHeader}>
+              <Text style={styles.modalTitle}>
+                {confirmAction?.type === 'delete' ? 'Delete Record' : 'Clear History'}
+              </Text>
+              <TouchableOpacity onPress={() => setConfirmAction(null)}>
+                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.confirmMessage}>
+              {confirmAction?.type === 'delete'
+                ? `Delete attendance for "${confirmAction.record.subject}" on ${confirmAction.record.date}?`
+                : 'Are you sure you want to delete all of your attendance records? This action cannot be undone.'}
+            </Text>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setConfirmAction(null)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.destructiveBtn}
+                onPress={handleConfirmAction}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.saveBtnText}>
+                  {confirmAction?.type === 'delete' ? 'Delete' : 'Clear All'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -647,5 +685,25 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
     color: Colors.white,
+  },
+  confirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  confirmMessage: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: Spacing.xl,
+  },
+  destructiveBtn: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.absent,
+    alignItems: 'center',
   },
 });
