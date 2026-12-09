@@ -28,15 +28,7 @@ import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme
 import { fetchAttendanceRequest } from '@/store/attendanceSlice';
 import { clearAuthError, logoutRequest, updateProfileRequest } from '@/store/authSlice';
 import { AppDispatch, RootState } from '@/store/store';
-
-const COURSES = [
-  'BS Information Technology',
-  'BS Computer Science',
-  'BS Information Systems',
-  'BS Computer Engineering',
-];
-
-const SECTIONS = ['IT-3A', 'IT-3B', 'CS-3A', 'CS-3B'];
+import { COURSES, SECTIONS } from '@/types/attendance';
 
 export default function DashboardScreen() {
   const params = useLocalSearchParams<{

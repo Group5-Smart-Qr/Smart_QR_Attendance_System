@@ -26,15 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-
-const COURSES = [
-  'BS Information Technology',
-  'BS Computer Science',
-  'BS Information Systems',
-  'BS Computer Engineering',
-];
-
-const SECTIONS = ['IT-3A', 'IT-3B', 'CS-3A', 'CS-3B'];
+import { COURSES, SECTIONS } from '@/types/attendance';
 
 function InputField({
   label,
