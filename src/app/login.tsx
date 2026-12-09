@@ -424,6 +424,7 @@ export default function LoginScreen() {
             onPress={() => {
               setMode(mode === 'login' ? 'register' : 'login');
               setError('');
+              dispatch(clearAuthError());
             }}
             activeOpacity={0.7}
           >

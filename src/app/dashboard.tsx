@@ -6,7 +6,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -26,7 +26,7 @@ import { ScanButton } from '@/components/ScanButton';
 import { StudentCard } from '@/components/StudentCard';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { fetchAttendanceRequest } from '@/store/attendanceSlice';
-import { logoutRequest, updateProfileRequest } from '@/store/authSlice';
+import { clearAuthError, logoutRequest, updateProfileRequest } from '@/store/authSlice';
 import { AppDispatch, RootState } from '@/store/store';
 
 const COURSES = [
@@ -49,6 +49,7 @@ export default function DashboardScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const profile = useSelector((state: RootState) => state.auth.profile);
   const authLoading = useSelector((state: RootState) => state.auth.loading);
+  const authError = useSelector((state: RootState) => state.auth.error);
   const stats = useSelector((state: RootState) => state.attendance.stats);
 
   const studentId = profile?.studentId || params.studentId || '';
@@ -62,13 +63,15 @@ export default function DashboardScreen() {
   const [editSection, setEditSection] = useState(currentSection);
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const loggingOut = useRef(false);
 
   useEffect(() => {
-    if (loggingOut && !authLoading && !profile) {
+    if (!loggingOut.current || authLoading) return;
+    loggingOut.current = false;
+    if (!profile) {
       router.replace('/');
     }
-  }, [loggingOut, authLoading, profile]);
+  }, [authLoading, profile]);
 
   useEffect(() => {
     if (profile?.studentId) {
@@ -127,7 +130,7 @@ export default function DashboardScreen() {
 
   function confirmLogout() {
     setShowLogoutModal(false);
-    setLoggingOut(true);
+    loggingOut.current = true;
     dispatch(logoutRequest());
   }
 
@@ -185,6 +188,20 @@ export default function DashboardScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {authError ? (
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle-outline" size={16} color={Colors.absent} />
+            <Text style={styles.errorText}>{authError}</Text>
+            <TouchableOpacity
+              onPress={() => dispatch(clearAuthError())}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Dismiss error"
+            >
+              <Ionicons name="close" size={16} color={Colors.absent} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Dose Ink Band: Live Clock */}
         <View style={styles.clockBand}>
@@ -627,6 +644,22 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.body,
     fontSize: FontSize.xs,
     color: Colors.textMuted,
+    flex: 1,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.absentBg,
+    borderWidth: 1,
+    borderColor: Colors.absent,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+  },
+  errorText: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.sm,
+    color: Colors.absent,
     flex: 1,
   },
 
