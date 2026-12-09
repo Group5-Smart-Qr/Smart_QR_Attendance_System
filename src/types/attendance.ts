@@ -5,6 +5,15 @@
 
 export type AttendanceStatus = 'present' | 'late' | 'absent';
 
+export const COURSES: string[] = [
+  'BS Information Technology',
+  'BS Computer Science',
+  'BS Information Systems',
+  'BS Computer Engineering',
+];
+
+export const SECTIONS: string[] = ['IT-3A', 'IT-3B', 'CS-3A', 'CS-3B'];
+
 export interface AttendanceRecord {
   /** Unique ID — generated via Date.now().toString() */
   id: string;
