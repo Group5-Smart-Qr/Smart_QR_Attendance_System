@@ -20,10 +20,10 @@ export interface StudentCardProps {
 }
 
 export function StudentCard({
-  studentName = 'Juan Dela Cruz',
-  studentId = '2024-00123',
-  course = 'BS Information Technology',
-  section = 'IT-3A',
+  studentName = 'User',
+  studentId = '',
+  course = '',
+  section = '',
   onEdit,
 }: StudentCardProps) {
   const initials = (studentName || 'ST')
@@ -51,13 +51,15 @@ export function StudentCard({
                 onPress={onEdit}
                 activeOpacity={0.7}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityLabel="Edit student profile"
+                accessibilityLabel="Edit profile"
               >
                 <Ionicons name="pencil" size={14} color={Colors.leafGreen} />
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.studentId}>{studentId}</Text>
+          <Text style={styles.studentId} numberOfLines={1}>
+            {studentId}
+          </Text>
         </View>
 
         <View style={styles.statusBadge}>
@@ -65,21 +67,25 @@ export function StudentCard({
         </View>
       </View>
 
-      <View style={styles.divider} />
+      {(course || section) ? (
+        <>
+          <View style={styles.divider} />
 
-      <View style={styles.detailsRow}>
-        <View style={styles.detailItem}>
-          <Text style={styles.detailLabel}>Course</Text>
-          <Text style={styles.detailValue} numberOfLines={1}>
-            {course}
-          </Text>
-        </View>
+          <View style={styles.detailsRow}>
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Course</Text>
+              <Text style={styles.detailValue} numberOfLines={1}>
+                {course || '—'}
+              </Text>
+            </View>
 
-        <View style={styles.sectionBlock}>
-          <Text style={styles.detailLabel}>Section</Text>
-          <Text style={styles.sectionValue}>{section}</Text>
-        </View>
-      </View>
+            <View style={styles.sectionBlock}>
+              <Text style={styles.detailLabel}>Section</Text>
+              <Text style={styles.sectionValue}>{section || '—'}</Text>
+            </View>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

@@ -17,7 +17,7 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginRequest: (state, _action: PayloadAction<{ studentId: string; password: string }>) => {
+    loginRequest: (state, _action: PayloadAction<{ email: string; password: string }>) => {
       state.loading = true;
       state.error = null;
     },
@@ -33,11 +33,9 @@ const authSlice = createSlice({
     registerRequest: (
       state,
       _action: PayloadAction<{
-        studentId: string;
+        email: string;
         password: string;
         studentName: string;
-        course: string;
-        section: string;
       }>
     ) => {
       state.loading = true;

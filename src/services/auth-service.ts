@@ -2,6 +2,7 @@ import { supabase } from '@/services/supabase';
 
 export interface StudentProfile {
     id: string;
+    email: string;
     studentId: string;
     studentName: string;
     course: string;
@@ -16,32 +17,29 @@ export interface AuthResult {
     profile?: StudentProfile;
 }
 
-// Supabase Auth requires an email; map Student ID deterministically
-const toEmail = (studentId: string) =>
-    `${studentId.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')}@student.smartqr.app`;
-
 function mapProfile(row: Record<string, unknown>): StudentProfile {
+    const email = String(row.student_id || '');
     return {
         id: String(row.id),
-        studentId: String(row.student_id),
+        email,
+        studentId: email,
         studentName: String(row.student_name),
-        course: String(row.course),
-        section: String(row.section),
+        course: String(row.course || ''),
+        section: String(row.section || ''),
         createdAt: String(row.created_at),
         updatedAt: String(row.updated_at),
     };
 }
 
-/** Register a new student (Auth + students table) */
+/** Register a new account (Auth + students table) */
 export async function registerStudent(data: {
-    studentId: string;
+    email: string;
     password: string;
     studentName: string;
-    course: string;
-    section: string;
 }): Promise<AuthResult> {
+    const normalizedEmail = data.email.trim().toLowerCase();
     const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: toEmail(data.studentId),
+        email: normalizedEmail,
         password: data.password,
     });
 
@@ -53,10 +51,10 @@ export async function registerStudent(data: {
         .from('students')
         .insert({
             id: authData.user.id,
-            student_id: data.studentId.trim(),
+            student_id: normalizedEmail,
             student_name: data.studentName.trim(),
-            course: data.course,
-            section: data.section,
+            course: '',
+            section: '',
         })
         .select()
         .single();
@@ -68,18 +66,18 @@ export async function registerStudent(data: {
     return { success: true, profile: mapProfile(row) };
 }
 
-/** Log in an existing student and fetch their profile */
+/** Log in an existing account and fetch their profile */
 export async function loginStudent(data: {
-    studentId: string;
+    email: string;
     password: string;
 }): Promise<AuthResult> {
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: toEmail(data.studentId),
+        email: data.email.trim().toLowerCase(),
         password: data.password,
     });
 
     if (authError || !authData.user) {
-        return { success: false, error: 'Invalid Student ID or password.' };
+        return { success: false, error: 'Invalid email or password.' };
     }
 
     const { data: row, error: dbError } = await supabase
