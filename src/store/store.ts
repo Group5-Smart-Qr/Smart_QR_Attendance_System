@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import createSagaMiddleware from 'redux-saga';
+import { createSagaMiddleware } from 'redux-saga';
 
 import attendanceReducer from '@/store/attendanceSlice';
 import authReducer from '@/store/authSlice';
