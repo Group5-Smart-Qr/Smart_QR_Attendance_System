@@ -1,56 +1,119 @@
-# Welcome to your Expo app 👋
+# Smart QR Attendance System
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**Group 5 — Final PIT Mobile Application**  
+A cross-platform mobile attendance tracking application built with **Expo (React Native)**, **Expo Router**, **Redux Toolkit + Redux-Saga**, and **Supabase**.
 
-## Get started
+---
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- **Student Authentication & Profile Management:** Register, sign in, persist sessions, edit student profile (`name`, `course`, `section`), and log out via Supabase Auth + `students` table.
+- **Live Dashboard:** Real-time local clock, student profile card, live attendance summary (`Present`, `Late`, attendance `Rate`), and quick access to scanner and logs.
+- **Universal QR Code Scanner:** Camera viewfinder supporting 4 QR payload formats (`SMART-QR-ATTEND|...`, JSON, URL query parameters, and `key:value` text), automatic `Present` / `Late` cutoff evaluation (15-minute window), and same-day duplicate prevention (`Asia/Manila`).
+- **Attendance Result Slip:** Clear visual confirmation for `Present`, `Late`, `Absent`, and `Invalid` QR scans.
+- **Attendance History & CRUD:** View all recorded sessions, filter by status (`All`, `Present`, `Late`, `Absent`), and manually Add, Edit, Delete, or Clear student records in real time.
 
-2. Start the app
+---
 
-   ```bash
-   npx expo start
-   ```
+## Architecture & Data Flow
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+UI Screen (Component)
+  → dispatch(Action)
+  → Redux-Saga (authSaga / attendanceSaga)
+  → Service Layer (auth-service.ts / attendance-service.ts)
+  → Supabase (Auth + PostgreSQL with RLS)
+  → Redux Reducer (authSlice / attendanceSlice)
+  → Updated UI via useSelector
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+See [SYSTEM_FLOWCHART.md](./SYSTEM_FLOWCHART.md) for the complete system diagram and [DESIGN.md](./DESIGN.md) for the visual design system (*Hallmark Dose*).
 
-### Other setup steps
+---
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Tech Stack
 
-## Learn more
+- **Framework:** Expo SDK 57, React Native 0.86, Expo Router (file-based routing)
+- **State & Async Middleware:** Redux Toolkit (`@reduxjs/toolkit`), `react-redux`, `redux-saga`
+- **Backend & Auth:** Supabase (`@supabase/supabase-js`)
+- **Camera & QR:** `expo-camera`, `react-native-qrcode-svg`
+- **Typography:** Schibsted Grotesk, Instrument Sans, DM Mono (`@expo-google-fonts/*`)
 
-To learn more about developing your project with Expo, look at the following resources:
+---
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Getting Started
 
-## Join the community
+### 1. Clone and install dependencies
 
-Join our community of developers creating universal apps.
+```bash
+git clone https://github.com/Group5-Smart-Qr/Smart_QR_Attendance_System.git
+cd Smart_QR_Attendance_System
+npm install
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### 2. Configure environment variables
+
+Copy `.env.example` to `.env` and add your active Supabase credentials:
+
+```bash
+cp .env.example .env
+```
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+> **Note:** Never commit `.env` to Git. It is already listed in `.gitignore`.
+
+### 3. Run the development server
+
+```bash
+npx expo start
+```
+
+Press **`a`** for Android emulator, **`w`** for Web, or scan the QR code with Expo Go / a development build.
+
+### 4. Verify TypeScript and linting
+
+```bash
+npx tsc --noEmit
+npx expo lint
+npx expo-doctor
+```
+
+---
+
+## Supported Classroom QR Formats
+
+| Format | Example |
+| :--- | :--- |
+| **System Prefix** | `SMART-QR-ATTEND\|CS101\|Room 302` |
+| **JSON** | `{"subject":"CS101","room":"302","startTime":"08:00"}` |
+| **Web URL** | `https://example.com/attend?subject=CS101` |
+| **Key-Value Text** | `subject: CS101` |
+
+---
+
+## Building the Android APK (EAS Build)
+
+To generate an installable Android APK without local Android Studio setup:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build:configure
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Make sure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are configured in your EAS environment variables before building.
+
+---
+
+## Group 5 Members
+
+| Member | Role |
+| :--- | :--- |
+| **Joebelle Dumapias** | Team Lead / Backend (Supabase & Service Layer) |
+| **Zin Buado** | State & Middleware (Redux Toolkit & Redux-Saga) |
+| **Jefferson Daquiado Baldo** | Frontend / Core Screens (Auth, Dashboard, QR Scanner) |
+| **Janine Rose Ibale** | Frontend / Feature Screens (History CRUD, Result, Flowchart) |

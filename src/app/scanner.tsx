@@ -1,18 +1,17 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
+// Role: BALDO — QR Scanner Developer
 // Screen: ScannerScreen (scanner.tsx)
-// Features: Camera viewfinder, Universal QR format parser (accepts any
-//           online or generated QR format), duplicate scan prevention,
+// Features: Camera viewfinder, Universal QR format parser, duplicate scan prevention,
 //           success modal & duplicate alert modal, AsyncStorage sync
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
+// Design: Hallmark Dose (Green-Black Ink Header + Stamped Confirmation Slip)
 // ============================================================
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -21,33 +20,35 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDispatch, useSelector } from 'react-redux';
+
 import { QRScanner } from '@/components/QRScanner';
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
-import { useAttendance } from '@/context/attendance-context';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
+import {
+  clearAttendanceError,
+  createAttendanceRequest,
+} from '@/store/attendanceSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { AttendanceRecord } from '@/types/attendance';
 
 // ── Smart QR Parser ──────────────────────────────────────────
-// Accepts any online QR code format: URL, JSON, delimited text,
-// key-value pair, system prefix, or arbitrary text generator format.
 interface ParsedQR {
   subject: string;
   formatType: string;
   details?: string;
+  startTime?: string;
+  status?: 'present' | 'late';
   raw: string;
 }
 
-function parseQRData(raw: string): ParsedQR {
+function parseQRData(raw: string): ParsedQR | null {
   const trimmed = (raw || '').trim();
 
   if (!trimmed) {
-    return {
-      subject: 'General Class',
-      formatType: 'Unknown Format',
-      raw,
-    };
+    return null;
   }
 
-  // 1. System Prefix format: "SMART-QR-ATTEND|CS101|IT-3A|2026-10-01" or "ATTENDANCE|..."
+  // 1. System Prefix format
   if (
     trimmed.startsWith('SMART-QR-ATTEND|') ||
     trimmed.startsWith('ATTENDANCE|') ||
@@ -55,7 +56,7 @@ function parseQRData(raw: string): ParsedQR {
   ) {
     const parts = trimmed.split('|');
     const subject = parts[1]?.trim() || 'CS101';
-    const extra = parts.slice(2).filter(Boolean).join(' · ');
+    const extra = parts.slice(2).filter(Boolean).join(', ');
     return {
       subject,
       formatType: 'System QR Code',
@@ -64,7 +65,7 @@ function parseQRData(raw: string): ParsedQR {
     };
   }
 
-  // 2. JSON Format (online QR code generators exporting JSON objects)
+  // 2. JSON Format
   if (
     (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
     (trimmed.startsWith('[') && trimmed.endsWith(']'))
@@ -92,12 +93,17 @@ function parseQRData(raw: string): ParsedQR {
           parsed.instructor ? `Prof ${parsed.instructor}` : null,
         ]
           .filter(Boolean)
-          .join(' · ');
+          .join(', ');
 
         return {
           subject: String(candidateSubject).trim(),
           formatType: 'Online JSON QR',
           details: extraInfo || undefined,
+          startTime: typeof parsed.startTime === 'string' ? parsed.startTime.trim() : undefined,
+          status:
+            parsed.status === 'present' || parsed.status === 'late'
+              ? parsed.status
+              : undefined,
           raw: trimmed,
         };
       }
@@ -106,7 +112,7 @@ function parseQRData(raw: string): ParsedQR {
     }
   }
 
-  // 3. Web URL QR Code (Google Forms, Classroom, Website, or Query params)
+  // 3. Web URL QR Code
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
@@ -133,34 +139,12 @@ function parseQRData(raw: string): ParsedQR {
           raw: trimmed,
         };
       }
-
-      // Check pathname for slug (e.g. /classes/cs101 or /attend/math)
-      const pathSegments = urlObj.pathname.split('/').filter(Boolean);
-      if (pathSegments.length > 0) {
-        const lastSegment = decodeURIComponent(pathSegments[pathSegments.length - 1]);
-        if (lastSegment.length > 0 && lastSegment.length <= 40) {
-          const readable = lastSegment.replace(/[-_]/g, ' ').trim();
-          return {
-            subject: readable.toUpperCase(),
-            formatType: 'Online Web QR',
-            details: urlObj.hostname,
-            raw: trimmed,
-          };
-        }
-      }
-
-      return {
-        subject: urlObj.hostname.replace('www.', ''),
-        formatType: 'Online Web QR',
-        details: trimmed.length > 40 ? trimmed.substring(0, 40) + '...' : trimmed,
-        raw: trimmed,
-      };
     } catch {
       // URL parse failed, continue
     }
   }
 
-  // 4. Key-Value text (e.g., "Subject: CS101" or "Course=IT301; Date=2026-10-02")
+  // 4. Key-Value text
   const kvMatch = trimmed.match(/(?:subject|course|class|title|code)[:=]\s*([^,\n\r|;]+)/i);
   if (kvMatch && kvMatch[1]) {
     return {
@@ -170,38 +154,18 @@ function parseQRData(raw: string): ParsedQR {
     };
   }
 
-  // 5. Delimited text (e.g., "CS101, IT-3A, 2026-10-02" or "CS101;Lecture")
-  if (trimmed.includes('|') || trimmed.includes(';') || trimmed.includes(',')) {
-    const delimiter = trimmed.includes('|') ? '|' : trimmed.includes(';') ? ';' : ',';
-    const segments = trimmed
-      .split(delimiter)
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    if (segments.length > 0 && segments[0].length <= 50) {
-      return {
-        subject: segments[0],
-        formatType: 'Delimited QR Code',
-        details: segments.slice(1).join(' · ') || undefined,
-        raw: trimmed,
-      };
-    }
-  }
-
-  // 6. Any other Plain Text from any online QR generator
-  const firstLine = trimmed.split(/[\r\n]+/)[0].trim();
-  const cleanSubject =
-    firstLine.length > 45 ? `${firstLine.substring(0, 42)}...` : firstLine;
-
-  return {
-    subject: cleanSubject || 'General Attendance',
-    formatType: 'Online QR Code',
-    details: trimmed.length > 45 ? `${trimmed.substring(0, 45)}...` : undefined,
-    raw: trimmed,
-  };
+  return null;
 }
 
-// ── Screen Component ─────────────────────────────────────────
+function computeStatus(now: Date, parsed: ParsedQR): 'present' | 'late' {
+  if (parsed.status) return parsed.status;
+  const match = parsed.startTime?.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return 'present';
+  const startMinutes = Number(match[1]) * 60 + Number(match[2]);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return nowMinutes > startMinutes + 15 ? 'late' : 'present';
+}
+
 export default function ScannerScreen() {
   const {
     studentName = 'Student',
@@ -215,43 +179,76 @@ export default function ScannerScreen() {
     section?: string;
   }>();
 
-  const { addRecord, records } = useAttendance();
+  const dispatch = useDispatch<AppDispatch>();
+  const profile = useSelector((state: RootState) => state.auth.profile);
+  const records = useSelector((state: RootState) => state.attendance.records);
+  const attendanceLoading = useSelector(
+    (state: RootState) => state.attendance.loading
+  );
+  const attendanceError = useSelector((state: RootState) => state.attendance.error);
   const [scanning, setScanning] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  const [showSuccess, setShowSuccess] = useState(false);
   const [showDuplicate, setShowDuplicate] = useState(false);
 
-  // Scanned info states
   const [scannedInfo, setScannedInfo] = useState<ParsedQR | null>(null);
   const [existingDuplicate, setExistingDuplicate] = useState<AttendanceRecord | null>(null);
+  const pendingScanRef = useRef<{
+    studentName: string;
+    studentId: string;
+    course: string;
+    section: string;
+    subject: string;
+    status: 'present' | 'late';
+    date: string;
+    time: string;
+  } | null>(null);
 
-  // Guard to prevent multiple simultaneous scan events in the same millisecond
   const isProcessingRef = useRef(false);
+  const displayError = errorMsg || attendanceError || '';
 
-  // ── Handle a scanned QR ─────────────────────────────────
+  useEffect(() => {
+    if (!pendingScanRef.current || attendanceLoading) return;
+    const scanParams = pendingScanRef.current;
+    pendingScanRef.current = null;
+    isProcessingRef.current = false;
+
+    if (attendanceError) return;
+
+    router.replace({
+      pathname: '/attendance-result',
+      params: scanParams,
+    });
+  }, [attendanceLoading, attendanceError]);
+
   const handleScanned = useCallback(
-    async (rawCode: string) => {
-      // Guard against rapid duplicate triggers from camera stream
+    (rawCode: string) => {
       if (isProcessingRef.current) return;
       isProcessingRef.current = true;
-      setScanning(false); // Pause camera immediately
+      setScanning(false);
 
-      if (!rawCode || !rawCode.trim()) {
-        setErrorMsg('Scanned QR code is empty or unreadable. Please try again.');
+      const parsed = parseQRData(rawCode);
+      if (!parsed) {
         isProcessingRef.current = false;
+        router.replace({
+          pathname: '/attendance-result',
+          params: { status: 'invalid' },
+        });
         return;
       }
-
-      // Universal QR Parser accepts any online/offline format
-      const parsed = parseQRData(rawCode);
       setScannedInfo(parsed);
 
-      const targetStudentId = String(studentId || '').trim();
-      const currentSubject = parsed.subject.trim().toLowerCase();
-      const todayDate = new Date().toISOString().split('T')[0]; // "YYYY-MM-DD"
+      const activeId = profile?.studentId || String(studentId || '');
+      const activeName = profile?.studentName || String(studentName || 'Student');
+      const activeCourse =
+        profile?.course || String(course || 'BS Information Technology');
+      const activeSection = profile?.section || String(section || 'IT-3A');
 
-      // ── Duplicate Scan Prevention ─────────────────────────
-      // Check if student has already marked attendance for this subject today
+      const targetStudentId = activeId.trim();
+      const currentSubject = parsed.subject.trim().toLowerCase();
+      const todayDate = new Date().toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Manila',
+      });
+
       const duplicateFound = records.find((rec) => {
         const isSameStudent =
           !targetStudentId ||
@@ -264,57 +261,71 @@ export default function ScannerScreen() {
       });
 
       if (duplicateFound) {
-        // DUPLICATE DETECTED: Prevent saving and alert the user
         setExistingDuplicate(duplicateFound);
         setShowDuplicate(true);
         setErrorMsg(
-          `Duplicate scan: Attendance for "${parsed.subject}" was already recorded today at ${duplicateFound.time}.`
+          `Duplicate scan: "${parsed.subject}" was already recorded today at ${duplicateFound.time}.`
         );
         isProcessingRef.current = false;
         return;
       }
 
-      // ── New Attendance Record ──────────────────────────────
-      try {
-        await addRecord({
-          studentName: String(studentName || 'Student'),
-          studentId: String(studentId || '2024-00000'),
-          course: String(course || 'BS Information Technology'),
-          section: String(section || 'IT-3A'),
-          status: 'present',
-          subject: parsed.subject,
-        });
-      } catch (err) {
-        console.warn('Failed to save record to storage:', err);
-      }
+      const now = new Date();
+      const status = computeStatus(now, parsed);
+      const dateStr = now.toLocaleDateString('en-PH', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+      const timeStr = now.toLocaleTimeString('en-PH', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
 
       setErrorMsg('');
-      setShowSuccess(true);
-      isProcessingRef.current = false;
+      dispatch(clearAttendanceError());
+      pendingScanRef.current = {
+        studentName: activeName,
+        studentId: activeId,
+        course: activeCourse,
+        section: activeSection,
+        subject: parsed.subject,
+        status,
+        date: dateStr,
+        time: timeStr,
+      };
+      dispatch(
+        createAttendanceRequest({
+          studentName: activeName,
+          studentId: activeId,
+          course: activeCourse,
+          section: activeSection,
+          status,
+          subject: parsed.subject,
+        })
+      );
     },
-    [studentName, studentId, course, section, records, addRecord]
+    [profile, studentName, studentId, course, section, records, dispatch]
   );
 
-  // ── Reset: allow another scan ────────────────────────────
   function resetScan() {
     isProcessingRef.current = false;
-    setShowSuccess(false);
+    pendingScanRef.current = null;
     setShowDuplicate(false);
     setExistingDuplicate(null);
     setScannedInfo(null);
     setErrorMsg('');
+    dispatch(clearAttendanceError());
     setScanning(true);
   }
 
-  // ── Go back to dashboard ─────────────────────────────────
   function goToDashboard() {
     router.back();
   }
 
-  // ── Navigate to history screen ───────────────────────────
   function goToHistory() {
     setShowDuplicate(false);
-    setShowSuccess(false);
     router.push({
       pathname: '/history',
       params: {
@@ -328,237 +339,156 @@ export default function ScannerScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={Colors.darkGreen} />
 
-      {/* ── Header ── */}
+      {/* Ink Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={styles.headerBtn}
           onPress={goToDashboard}
           activeOpacity={0.7}
+          accessibilityLabel="Back to dashboard"
         >
-          <Ionicons name="arrow-back" size={20} color={Colors.white} />
+          <Ionicons name="arrow-back" size={19} color={Colors.white} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Scan QR Code</Text>
-          <Text style={styles.headerSubtitle}>
-            {String(studentName)} · {String(studentId || 'Universal Scanner')}
+          <Text style={styles.headerTitle}>Scan QR code</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>
+            {String(studentName)} {studentId ? `(${String(studentId)})` : ''}
           </Text>
         </View>
 
         <TouchableOpacity
-          style={styles.historyShortcutBtn}
+          style={styles.headerBtn}
           onPress={goToHistory}
           activeOpacity={0.7}
+          accessibilityLabel="View attendance history"
         >
-          <Ionicons name="time-outline" size={20} color={Colors.white} />
+          <Ionicons name="time-outline" size={19} color={Colors.white} />
         </TouchableOpacity>
       </View>
 
-      {/* ── Camera viewfinder ── */}
+      {/* Viewfinder */}
       <View style={styles.cameraWrapper}>
         <QRScanner onScanned={handleScanned} active={scanning} />
       </View>
 
-      {/* ── Bottom info panel ── */}
+      {/* Bottom Morning Paper Panel */}
       <View style={styles.bottomPanel}>
-        {errorMsg ? (
-          /* Error / Duplicate Warning Box */
-          <View style={styles.errorBox}>
+        {displayError ? (
+          <View
+            style={[
+              styles.noticeBox,
+              showDuplicate ? styles.warningBox : styles.errorBox,
+            ]}
+          >
             <Ionicons
-              name={showDuplicate ? 'warning' : 'alert-circle'}
-              size={20}
+              name={showDuplicate ? 'alert-circle-outline' : 'close-circle-outline'}
+              size={18}
               color={showDuplicate ? Colors.late : Colors.absent}
             />
             <Text
               style={[
-                styles.errorText,
-                showDuplicate && { color: Colors.late },
+                styles.noticeText,
+                { color: showDuplicate ? Colors.late : Colors.absent },
               ]}
             >
-              {errorMsg}
+              {displayError}
             </Text>
           </View>
         ) : (
-          /* Hint text explaining universal QR acceptance */
           <View style={styles.hintBox}>
-            <Ionicons
-              name="qr-code-outline"
-              size={18}
-              color={Colors.leafGreen}
-            />
+            <Ionicons name="qr-code-outline" size={18} color={Colors.leafGreen} />
             <Text style={styles.hintText}>
-              Point camera at any attendance QR code, online generator code, or classroom display
+              Align any classroom or generated attendance QR code inside the frame.
             </Text>
           </View>
         )}
 
-        {/* Scan Again button — only shown when paused */}
         {!scanning && (
           <TouchableOpacity
             style={styles.rescanButton}
             onPress={resetScan}
             activeOpacity={0.85}
           >
-            <Ionicons name="refresh-outline" size={18} color={Colors.darkGreen} />
-            <Text style={styles.rescanText}>Scan Again</Text>
+            <Ionicons name="refresh-outline" size={18} color={Colors.textPrimary} />
+            <Text style={styles.rescanText}>Scan again</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* ── Success Modal ── */}
-      <Modal visible={showSuccess} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            {/* Success icon */}
-            <View style={styles.successIconCircle}>
-              <Ionicons name="checkmark" size={44} color={Colors.white} />
-            </View>
-
-            <Text style={styles.modalTitle}>Attendance Marked!</Text>
-            <Text style={styles.modalSubject}>
-              {scannedInfo?.subject || 'CS101'}
-            </Text>
-
-            {/* QR format badge */}
-            {scannedInfo?.formatType && (
-              <View style={styles.qrFormatBadge}>
-                <Ionicons name="barcode-outline" size={12} color={Colors.olive} />
-                <Text style={styles.qrFormatText}>
-                  {scannedInfo.formatType}
-                  {scannedInfo.details ? ` (${scannedInfo.details})` : ''}
-                </Text>
-              </View>
-            )}
-
-            {/* Student details */}
-            <View style={styles.detailsCard}>
-              <View style={styles.modalInfoRow}>
-                <Ionicons name="person-outline" size={14} color={Colors.olive} />
-                <Text style={styles.modalInfoText}>{String(studentName)}</Text>
-              </View>
-              <View style={styles.modalInfoRow}>
-                <Ionicons name="id-card-outline" size={14} color={Colors.olive} />
-                <Text style={styles.modalInfoText}>
-                  {String(studentId || 'N/A')}
-                </Text>
-              </View>
-              <View style={styles.modalInfoRow}>
-                <Ionicons name="school-outline" size={14} color={Colors.olive} />
-                <Text style={styles.modalInfoText}>
-                  {String(course || 'BSIT')} · {String(section || 'Regular')}
-                </Text>
-              </View>
-            </View>
-
-            {/* Status badge */}
-            <View style={styles.presentBadge}>
-              <View style={styles.presentDot} />
-              <Text style={styles.presentText}>Present</Text>
-            </View>
-
-            {/* Action buttons */}
-            <TouchableOpacity
-              style={styles.scanAnotherBtn}
-              onPress={resetScan}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="scan-outline" size={18} color={Colors.white} />
-              <Text style={styles.scanAnotherText}>Scan Another</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dashboardBtn}
-              onPress={goToDashboard}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.dashboardBtnText}>Back to Dashboard</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Duplicate Scan Alert Modal ── */}
+      {/* Duplicate Scan Modal */}
       <Modal visible={showDuplicate} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            {/* Warning icon */}
-            <View style={styles.duplicateIconCircle}>
-              <Ionicons name="alert" size={40} color={Colors.white} />
+            <View style={styles.slipTop}>
+              <View style={styles.slipTitleCol}>
+                <Text style={styles.duplicateHeading}>Already logged today</Text>
+                <Text style={styles.modalSubject} numberOfLines={2}>
+                  {scannedInfo?.subject || 'Class'}
+                </Text>
+              </View>
+
+              <View style={styles.duplicateStamp}>
+                <Text style={styles.duplicateStampText}>Duplicate</Text>
+              </View>
             </View>
 
-            <Text style={styles.duplicateModalTitle}>Duplicate Scan</Text>
-            <Text style={styles.duplicateModalSubtitle}>
-              Attendance Already Recorded Today
-            </Text>
+            <View style={styles.dashedRule} />
 
-            {/* Subject info */}
-            <View style={styles.duplicateSubjectBox}>
-              <Ionicons name="book-outline" size={18} color={Colors.late} />
-              <Text style={styles.duplicateSubjectText}>
-                {scannedInfo?.subject || 'Class'}
-              </Text>
-            </View>
-
-            {/* Duplicate Notice details */}
-            <View style={styles.duplicateInfoCard}>
-              <View style={styles.duplicateInfoRow}>
-                <Ionicons name="calendar-outline" size={14} color={Colors.olive} />
-                <Text style={styles.duplicateInfoLabel}>Date Logged:</Text>
-                <Text style={styles.duplicateInfoValue}>
+            <View style={styles.slipRows}>
+              <View style={styles.slipRow}>
+                <Text style={styles.slipKey}>Date logged</Text>
+                <Text style={styles.slipValMono}>
                   {existingDuplicate?.date || 'Today'}
                 </Text>
               </View>
-              <View style={styles.duplicateInfoRow}>
-                <Ionicons name="time-outline" size={14} color={Colors.olive} />
-                <Text style={styles.duplicateInfoLabel}>Time Logged:</Text>
-                <Text style={styles.duplicateInfoValue}>
+              <View style={styles.slipRow}>
+                <Text style={styles.slipKey}>Time logged</Text>
+                <Text style={styles.slipValMono}>
                   {existingDuplicate?.time || 'Earlier'}
                 </Text>
               </View>
-              <View style={styles.duplicateInfoRow}>
-                <Ionicons name="checkmark-circle-outline" size={14} color={Colors.present} />
-                <Text style={styles.duplicateInfoLabel}>Status:</Text>
-                <Text
-                  style={[
-                    styles.duplicateInfoValue,
-                    { color: Colors.present, fontWeight: '700' },
-                  ]}
-                >
-                  {existingDuplicate?.status?.toUpperCase() || 'PRESENT'}
+              <View style={styles.slipRow}>
+                <Text style={styles.slipKey}>Status</Text>
+                <Text style={[styles.slipValMono, { color: Colors.present }]}>
+                  {existingDuplicate?.status
+                    ? existingDuplicate.status.charAt(0).toUpperCase() +
+                      existingDuplicate.status.slice(1)
+                    : 'Present'}
                 </Text>
               </View>
             </View>
 
             <Text style={styles.duplicateNotice}>
-              You cannot log attendance more than once for the same subject on the same day.
+              Only one attendance record per subject is allowed each day.
             </Text>
 
-            {/* Action buttons */}
-            <TouchableOpacity
-              style={styles.rescanDuplicateBtn}
-              onPress={resetScan}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="scan-outline" size={18} color={Colors.white} />
-              <Text style={styles.rescanDuplicateBtnText}>Scan Another Code</Text>
-            </TouchableOpacity>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.scanAnotherBtn}
+                onPress={resetScan}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="scan-outline" size={18} color={Colors.white} />
+                <Text style={styles.scanAnotherText}>Scan another code</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.viewHistoryBtn}
-              onPress={goToHistory}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="list-outline" size={16} color={Colors.leafGreen} />
-              <Text style={styles.viewHistoryBtnText}>View Attendance History</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.viewHistoryBtn}
+                onPress={goToHistory}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.viewHistoryBtnText}>View attendance history</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.dashboardBtn}
-              onPress={goToDashboard}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.dashboardBtnText}>Back to Dashboard</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dashboardBtn}
+                onPress={goToDashboard}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.dashboardBtnText}>Back to dashboard</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -566,14 +496,11 @@ export default function ScannerScreen() {
   );
 }
 
-// ── Styles ───────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.darkGreen,
   },
-
-  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -582,19 +509,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.darkGreen,
     gap: Spacing.md,
   },
-  backButton: {
+  headerBtn: {
     width: 38,
     height: 38,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyShortcutBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(253, 252, 249, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -603,61 +522,64 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.md,
-    fontWeight: '700',
     color: Colors.white,
-    letterSpacing: 0.2,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
+    fontFamily: FontFamily.mono,
     fontSize: FontSize.xs,
-    color: 'rgba(255,255,255,0.7)',
+    color: Colors.mintSoft,
     marginTop: 1,
   },
-
-  // Camera
   cameraWrapper: {
     flex: 1,
   },
-
-  // Bottom panel
   bottomPanel: {
     backgroundColor: Colors.beige,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.lg,
     gap: Spacing.md,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopWidth: 1,
+    borderTopColor: Colors.rule,
   },
   hintBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.lightGreen,
+    backgroundColor: Colors.creamWhite,
     padding: Spacing.md,
     borderRadius: Radius.md,
   },
   hintText: {
     flex: 1,
+    fontFamily: FontFamily.body,
     fontSize: FontSize.sm,
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
     lineHeight: 20,
   },
-  errorBox: {
+  noticeBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.sm,
-    backgroundColor: Colors.absentBg,
     padding: Spacing.md,
     borderRadius: Radius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.absent,
+    borderWidth: 1,
   },
-  errorText: {
+  errorBox: {
+    backgroundColor: Colors.absentBg,
+    borderColor: Colors.absent,
+  },
+  warningBox: {
+    backgroundColor: Colors.lateBg,
+    borderColor: Colors.late,
+  },
+  noticeText: {
     flex: 1,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    color: Colors.absent,
     lineHeight: 20,
-    fontWeight: '500',
   },
   rescanButton: {
     flexDirection: 'row',
@@ -665,255 +587,173 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
     height: 48,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.darkGreen,
-    backgroundColor: Colors.beige,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    backgroundColor: Colors.white,
   },
   rescanText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.md,
-    fontWeight: '600',
-    color: Colors.darkGreen,
+    color: Colors.textPrimary,
   },
 
-  // Modal Common
+  // Modals (Dose Register Slip)
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: Colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Spacing.xl,
   },
   modalCard: {
     width: '100%',
+    maxWidth: 380,
     backgroundColor: Colors.white,
     borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     padding: Spacing.xl,
-    alignItems: 'center',
-    gap: Spacing.xs,
-    ...Shadow.card,
+    gap: Spacing.md,
   },
-
-  // Success modal
-  successIconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.leafGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
-    ...Shadow.button,
+  slipTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
   },
-  modalTitle: {
-    fontSize: FontSize.xxl,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    letterSpacing: -0.3,
+  slipTitleCol: {
+    flex: 1,
+    gap: 2,
+  },
+  modalEyebrow: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
+    color: Colors.leafGreen,
+  },
+  duplicateHeading: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
+    color: Colors.late,
   },
   modalSubject: {
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-    color: Colors.leafGreen,
-    textAlign: 'center',
+    fontFamily: FontFamily.display,
+    fontSize: FontSize.xl,
+    color: Colors.textPrimary,
+    letterSpacing: -0.4,
   },
-  qrFormatBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.creamWhite,
+  presentStamp: {
+    borderWidth: 1.5,
+    borderColor: Colors.present,
+    backgroundColor: Colors.presentBg,
+    borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: Spacing.xs,
+    paddingVertical: 4,
+    transform: [{ rotate: '-2deg' }],
   },
-  qrFormatText: {
-    fontSize: FontSize.xs - 1,
-    color: Colors.olive,
-    fontWeight: '600',
+  presentStampText: {
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xs,
+    color: Colors.present,
   },
-  detailsCard: {
-    width: '100%',
-    backgroundColor: Colors.creamWhite,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginVertical: Spacing.xs,
+  duplicateStamp: {
+    borderWidth: 1.5,
+    borderColor: Colors.late,
+    backgroundColor: Colors.lateBg,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
   },
-  modalInfoRow: {
+  duplicateStampText: {
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xs,
+    color: Colors.late,
+  },
+  dashedRule: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Colors.rule,
+  },
+  slipRows: {
+    gap: Spacing.sm,
+  },
+  slipRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
   },
-  modalInfoText: {
+  slipKey: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+  },
+  slipVal: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
     color: Colors.textPrimary,
-    fontWeight: '500',
   },
-  presentBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.presentBg,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.pill,
-    marginVertical: Spacing.xs,
+  slipValMono: {
+    textAlign: 'right',
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xs,
+    color: Colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  presentDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.present,
+  duplicateNotice: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    lineHeight: 18,
   },
-  presentText: {
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-    color: Colors.present,
+  modalActions: {
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   scanAnotherBtn: {
     width: '100%',
-    height: 48,
-    borderRadius: Radius.pill,
+    height: 50,
+    borderRadius: Radius.md,
     backgroundColor: Colors.leafGreen,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    ...Shadow.button,
   },
   scanAnotherText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.md,
-    fontWeight: '600',
-    color: Colors.white,
-  },
-  dashboardBtn: {
-    width: '100%',
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dashboardBtnText: {
-    fontSize: FontSize.sm,
-    fontWeight: '500',
-    color: Colors.olive,
-  },
-
-  // Duplicate Modal
-  duplicateIconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.late,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
-    shadowColor: Colors.late,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  duplicateModalTitle: {
-    fontSize: FontSize.xl,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  duplicateModalSubtitle: {
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.late,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  duplicateSubjectBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Colors.lateBg,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.pill,
-    marginTop: Spacing.xs,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 127, 23, 0.3)',
-  },
-  duplicateSubjectText: {
-    fontSize: FontSize.md,
-    fontWeight: '700',
-    color: Colors.late,
-  },
-  duplicateInfoCard: {
-    width: '100%',
-    backgroundColor: Colors.creamWhite,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: Spacing.sm,
-  },
-  duplicateInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  duplicateInfoLabel: {
-    fontSize: FontSize.xs,
-    color: Colors.olive,
-    width: 85,
-  },
-  duplicateInfoValue: {
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  duplicateNotice: {
-    fontSize: FontSize.xs,
-    color: Colors.olive,
-    textAlign: 'center',
-    marginTop: Spacing.xs,
-    lineHeight: 16,
-  },
-  rescanDuplicateBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.leafGreen,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    ...Shadow.button,
-  },
-  rescanDuplicateBtnText: {
-    fontSize: FontSize.md,
-    fontWeight: '600',
     color: Colors.white,
   },
   viewHistoryBtn: {
     width: '100%',
-    height: 42,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.leafGreen,
+    height: 46,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     backgroundColor: Colors.white,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
   },
   viewHistoryBtnText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.leafGreen,
+    color: Colors.textPrimary,
+  },
+  dashboardBtn: {
+    width: '100%',
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dashboardBtnText: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textMuted,
   },
 });

@@ -1,13 +1,16 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
 // Screen: Login & Register Screen (login.tsx)
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
+// Design: Hallmark Dose (Warm Morning Paper + Moulded Controls)
 // ============================================================
 
+import { clearAuthError, loginRequest, registerRequest } from '@/store/authSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
   Platform,
@@ -20,10 +23,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
-// ── Course & Section options ────────────────────────────────
 const COURSES = [
   'BS Information Technology',
   'BS Computer Science',
@@ -33,7 +36,6 @@ const COURSES = [
 
 const SECTIONS = ['IT-3A', 'IT-3B', 'CS-3A', 'CS-3B'];
 
-// ── Field Component ─────────────────────────────────────────
 function InputField({
   label,
   icon,
@@ -45,6 +47,7 @@ function InputField({
   isPassword = false,
   showPassword = false,
   onTogglePassword,
+  mono = false,
 }: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
@@ -56,6 +59,7 @@ function InputField({
   isPassword?: boolean;
   showPassword?: boolean;
   onTogglePassword?: () => void;
+  mono?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   return (
@@ -70,11 +74,11 @@ function InputField({
         <Ionicons
           name={icon}
           size={18}
-          color={focused ? Colors.leafGreen : Colors.olive}
+          color={focused ? Colors.leafGreen : Colors.textMuted}
           style={styles.inputIcon}
         />
         <TextInput
-          style={styles.input}
+          style={[styles.input, mono && styles.inputMono]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -94,7 +98,7 @@ function InputField({
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
               size={18}
-              color={Colors.olive}
+              color={Colors.textMuted}
             />
           </TouchableOpacity>
         )}
@@ -103,7 +107,6 @@ function InputField({
   );
 }
 
-// ── Chip Selector Component ─────────────────────────────────
 function ChipSelector({
   label,
   options,
@@ -146,11 +149,9 @@ function ChipSelector({
   );
 }
 
-// ── Main Auth Screen ────────────────────────────────────────
 export default function LoginScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  // Form Fields
   const [studentId, setStudentId] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -158,77 +159,75 @@ export default function LoginScreen() {
   const [course, setCourse] = useState(COURSES[0]);
   const [section, setSection] = useState(SECTIONS[0]);
 
-  // Password Visibility
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  // Error & Animation
-  const [error, setError] = useState('');
-  const shakeAnim = useRef(new Animated.Value(0)).current;
+    const dispatch = useDispatch<AppDispatch>();
+  const { profile, loading: isLoading, error: authError } = useSelector(
+    (state: RootState) => state.auth
+  );
+  const [localError, setError] = useState('');
+  const error = localError || authError || '';
+  const [shakeAnim] = useState(() => new Animated.Value(0));
 
-  function shake() {
+  const shake = useCallback(() => {
     Animated.sequence([
-      Animated.timing(shakeAnim, { toValue: 8, duration: 60, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: -8, duration: 60, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 6, duration: 60, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 8, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -8, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 5, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 55, useNativeDriver: true }),
     ]).start();
-  }
+  }, [shakeAnim]);
 
-  // ── Handle Login / Register Submission ───────────────────
-  function handleSubmit() {
+  useEffect(() => {
+    if (authError) {
+      shake();
+    }
+  }, [authError, shake]);
+
+  useEffect(() => {
+    if (profile) {
+      router.replace('/dashboard');
+    }
+  }, [profile]);
+
+   function handleSubmit() {
     setError('');
+    dispatch(clearAuthError());
+
+    if (!studentId.trim()) {
+      setError('Please enter your Student ID #.');
+      shake();
+      return;
+    }
+    if (password.trim().length < 6) {
+      setError('Password must be at least 6 characters.');
+      shake();
+      return;
+    }
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Passwords do not match.');
+      shake();
+      return;
+    }
 
     if (mode === 'login') {
-      if (!studentId.trim()) {
-        setError('Please enter your Student ID #.');
-        shake();
-        return;
-      }
-      if (!password.trim()) {
-        setError('Please enter your password.');
-        shake();
-        return;
-      }
-
-      // Successful Login
-      router.replace({
-        pathname: '/dashboard',
-        params: {
+      dispatch(
+        loginRequest({
           studentId: studentId.trim(),
-          studentName: studentName.trim() || `Student ${studentId.trim()}`,
-          course,
-          section,
-        },
-      });
+          password: password.trim(),
+        })
+      );
     } else {
-      // Registration Mode
-      if (!studentId.trim()) {
-        setError('Please enter a Student ID #.');
-        shake();
-        return;
-      }
-      if (!password.trim()) {
-        setError('Please create a password.');
-        shake();
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('Passwords do not match.');
-        shake();
-        return;
-      }
-
-      // Successful Registration
-      router.replace({
-        pathname: '/dashboard',
-        params: {
+      dispatch(
+        registerRequest({
           studentId: studentId.trim(),
+          password: password.trim(),
           studentName: studentName.trim() || `Student ${studentId.trim()}`,
           course,
           section,
-        },
-      });
+        })
+      );
     }
   }
 
@@ -245,35 +244,32 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Back button */}
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={22} color={Colors.darkGreen} />
-          </TouchableOpacity>
+          {/* Top Navigation */}
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => router.back()}
+              activeOpacity={0.7}
+              accessibilityLabel="Go back"
+            >
+              <Ionicons name="arrow-back" size={20} color={Colors.textPrimary} />
+            </TouchableOpacity>
+            <Text style={styles.topLabel}>CS101 Register</Text>
+          </View>
 
-          {/* Header */}
+          {/* Left-Aligned Header */}
           <View style={styles.header}>
-            <View style={styles.avatarCircle}>
-              <Ionicons
-                name={mode === 'login' ? 'lock-closed' : 'person-add'}
-                size={34}
-                color={Colors.white}
-              />
-            </View>
             <Text style={styles.headerTitle}>
-              {mode === 'login' ? 'Student Login' : 'Create Account'}
+              {mode === 'login' ? 'Student sign in' : 'Create student account'}
             </Text>
             <Text style={styles.headerSubtitle}>
               {mode === 'login'
-                ? 'Enter your Student ID and password to access attendance'
-                : 'Register your Student ID to start recording attendance'}
+                ? 'Use your Student ID and password to open your attendance register.'
+                : 'Register your Student ID, course, and section to begin scanning.'}
             </Text>
           </View>
 
-          {/* ── Segmented Tab Switcher (Log In vs Register) ── */}
+          {/* Segmented Tab Switcher */}
           <View style={styles.segmentedContainer}>
             <TouchableOpacity
               style={[
@@ -283,21 +279,17 @@ export default function LoginScreen() {
               onPress={() => {
                 setMode('login');
                 setError('');
+                dispatch(clearAuthError());
               }}
               activeOpacity={0.8}
             >
-              <Ionicons
-                name="log-in-outline"
-                size={16}
-                color={mode === 'login' ? Colors.leafGreen : Colors.olive}
-              />
               <Text
                 style={[
                   styles.segmentText,
                   mode === 'login' && styles.segmentTextActive,
                 ]}
               >
-                Log In
+                Log in
               </Text>
             </TouchableOpacity>
 
@@ -309,14 +301,10 @@ export default function LoginScreen() {
               onPress={() => {
                 setMode('register');
                 setError('');
+                dispatch(clearAuthError());
               }}
               activeOpacity={0.8}
             >
-              <Ionicons
-                name="person-add-outline"
-                size={16}
-                color={mode === 'register' ? Colors.leafGreen : Colors.olive}
-              />
               <Text
                 style={[
                   styles.segmentText,
@@ -328,27 +316,26 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* ── Form Card ── */}
+          {/* Form Sheet */}
           <Animated.View
             style={[
               styles.card,
               { transform: [{ translateX: shakeAnim }] },
             ]}
           >
-            {/* Student ID (Used in both Login & Register) */}
             <InputField
-              label="Student ID # (Username)"
+              label="Student ID"
               icon="id-card-outline"
               value={studentId}
               onChangeText={setStudentId}
               placeholder="e.g. 2024305392"
               keyboardType="numeric"
+              mono
             />
 
-            {/* Optional Full Name in Register Mode */}
             {mode === 'register' && (
               <InputField
-                label="Full Name (Optional)"
+                label="Full name (optional)"
                 icon="person-outline"
                 value={studentName}
                 onChangeText={setStudentName}
@@ -356,9 +343,8 @@ export default function LoginScreen() {
               />
             )}
 
-            {/* Password */}
             <InputField
-              label={mode === 'login' ? 'Password' : 'Create Password'}
+              label={mode === 'login' ? 'Password' : 'Create password'}
               icon="lock-closed-outline"
               value={password}
               onChangeText={setPassword}
@@ -369,10 +355,9 @@ export default function LoginScreen() {
               onTogglePassword={() => setShowPassword(!showPassword)}
             />
 
-            {/* Confirm Password in Register Mode */}
             {mode === 'register' && (
               <InputField
-                label="Confirm Password"
+                label="Confirm password"
                 icon="shield-checkmark-outline"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -384,7 +369,6 @@ export default function LoginScreen() {
               />
             )}
 
-            {/* Course & Section in Register Mode */}
             {mode === 'register' && (
               <>
                 <ChipSelector
@@ -403,53 +387,59 @@ export default function LoginScreen() {
               </>
             )}
 
-            {/* Error message */}
             {error ? (
               <View style={styles.errorBox}>
-                <Ionicons name="alert-circle" size={16} color={Colors.absent} />
+                <Ionicons name="alert-circle-outline" size={16} color={Colors.absent} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             ) : null}
           </Animated.View>
 
-          {/* Action Button */}
+          {/* Primary Action */}
           <TouchableOpacity
-            style={styles.btnPrimary}
+            style={[styles.btnPrimary, isLoading && styles.btnDisabled]}
             onPress={handleSubmit}
             activeOpacity={0.85}
+            disabled={isLoading}
           >
-            <Ionicons
-              name={mode === 'login' ? 'arrow-forward-circle-outline' : 'checkmark-circle-outline'}
-              size={20}
-              color={Colors.white}
-            />
+            {isLoading ? (
+              <ActivityIndicator size="small" color={Colors.white} />
+            ) : (
+              <Ionicons
+                name={mode === 'login' ? 'arrow-forward-outline' : 'checkmark-outline'}
+                size={18}
+                color={Colors.white}
+              />
+            )}
             <Text style={styles.btnPrimaryText}>
-              {mode === 'login' ? 'Log In to Dashboard' : 'Create Account & Continue'}
+              {isLoading
+                ? (mode === 'login' ? 'Signing in...' : 'Creating account...')
+                : (mode === 'login' ? 'Open dashboard' : 'Create account')}
             </Text>
           </TouchableOpacity>
 
-          {/* Toggle Helper Link */}
+          {/* Mode Toggle */}
           <TouchableOpacity
             style={styles.switchModeLink}
             onPress={() => {
               setMode(mode === 'login' ? 'register' : 'login');
               setError('');
+              dispatch(clearAuthError());
             }}
             activeOpacity={0.7}
           >
             <Text style={styles.switchModeText}>
               {mode === 'login'
-                ? "Don't have an account? "
-                : 'Already have an account? '}
+                ? 'Need a student account? '
+                : 'Already registered? '}
               <Text style={styles.switchModeBold}>
-                {mode === 'login' ? 'Register here' : 'Log In'}
+                {mode === 'login' ? 'Register' : 'Log in'}
               </Text>
             </Text>
           </TouchableOpacity>
 
-          {/* Footer Note */}
           <Text style={styles.footerNote}>
-            Group 5  ·  Smart QR Attendance System
+            Group 5, Smart QR Attendance System
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -457,7 +447,6 @@ export default function LoginScreen() {
   );
 }
 
-// ── Styles ──────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -465,110 +454,101 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
   },
-
-  // Back Button
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.lg,
+  },
   backBtn: {
-    marginTop: Spacing.md,
     width: 40,
     height: 40,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.rule,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadow.card,
   },
-
-  // Header
+  topLabel: {
+    fontFamily: FontFamily.mono,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+  },
   header: {
-    alignItems: 'center',
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.lg,
     gap: Spacing.xs,
-  },
-  avatarCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.leafGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
-    ...Shadow.button,
+    marginBottom: Spacing.lg,
   },
   headerTitle: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.xxl,
-    fontWeight: '700',
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.6,
   },
   headerSubtitle: {
-    fontSize: FontSize.xs,
-    color: Colors.olive,
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: Spacing.md,
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    lineHeight: 20,
   },
 
   // Segmented Switcher
   segmentedContainer: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(74,124,89,0.12)',
-    borderRadius: Radius.pill,
+    backgroundColor: Colors.paperWell,
+    borderRadius: Radius.md,
     padding: 4,
     marginBottom: Spacing.lg,
   },
   segmentButton: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     paddingVertical: 10,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
   },
   segmentButtonActive: {
     backgroundColor: Colors.white,
-    ...Shadow.card,
+    borderWidth: 1,
+    borderColor: Colors.rule,
   },
   segmentText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textMuted,
   },
   segmentTextActive: {
-    color: Colors.leafGreen,
-    fontWeight: '700',
+    color: Colors.textPrimary,
   },
 
-  // Form Card
+  // Form Sheet
   card: {
     backgroundColor: Colors.white,
     borderRadius: Radius.lg,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    padding: Spacing.lg,
+    gap: Spacing.md,
     marginBottom: Spacing.lg,
-    ...Shadow.card,
   },
-
-  // Input Fields
   fieldGroup: {
     gap: Spacing.xs,
   },
   fieldLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.sm,
-    fontWeight: '600',
     color: Colors.textPrimary,
-    marginLeft: Spacing.xs,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.creamWhite,
+    backgroundColor: Colors.beige,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.rule,
     paddingHorizontal: Spacing.md,
     height: 52,
   },
@@ -581,38 +561,43 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: FontFamily.body,
     fontSize: FontSize.md,
     color: Colors.textPrimary,
+  },
+  inputMono: {
+    fontFamily: FontFamily.mono,
+    fontVariant: ['tabular-nums'],
   },
   eyeButton: {
     padding: Spacing.xs,
   },
 
-  // Chips
+  // Plastic Choice Keys
   chipRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 2,
   },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.creamWhite,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    backgroundColor: Colors.beige,
   },
   chipSelected: {
-    backgroundColor: Colors.leafGreen,
+    backgroundColor: Colors.mintSoft,
     borderColor: Colors.leafGreen,
   },
   chipText: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: FontSize.xs,
-    fontWeight: '600',
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   chipTextSelected: {
-    color: Colors.white,
+    color: Colors.textPrimary,
   },
 
   // Error
@@ -621,56 +606,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xs,
     backgroundColor: Colors.absentBg,
+    borderWidth: 1,
+    borderColor: Colors.absent,
     padding: Spacing.md,
-    borderRadius: Radius.sm,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.absent,
+    borderRadius: Radius.md,
   },
   errorText: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.sm,
     color: Colors.absent,
     flex: 1,
   },
 
-  // Primary Button
+  // Primary Action
   btnPrimary: {
     backgroundColor: Colors.leafGreen,
-    height: 56,
-    borderRadius: Radius.pill,
+    height: 52,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    ...Shadow.button,
+  },
+  btnDisabled: {
+    opacity: 0.65,
   },
   btnPrimaryText: {
+    fontFamily: FontFamily.bodyMedium,
     color: Colors.white,
     fontSize: FontSize.md,
-    fontWeight: '600',
-    letterSpacing: 0.3,
   },
 
-  // Switch Mode Link
+  // Mode Toggle & Footer
   switchModeLink: {
     alignItems: 'center',
     marginTop: Spacing.lg,
     paddingVertical: Spacing.xs,
   },
   switchModeText: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.sm,
-    color: Colors.olive,
+    color: Colors.textSecondary,
   },
   switchModeBold: {
-    fontWeight: '700',
+    fontFamily: FontFamily.bodyMedium,
     color: Colors.leafGreen,
   },
-
-  // Footer
   footerNote: {
+    fontFamily: FontFamily.body,
     textAlign: 'center',
     marginTop: Spacing.xl,
     fontSize: FontSize.xs,
     color: Colors.textMuted,
-    letterSpacing: 0.5,
   },
 });

@@ -1,9 +1,28 @@
+/* Hallmark · genre: modern-minimal · theme: Dose (deal: manual) · scope: app · redesign: full · surface: warm-paper · v2.0.0
+ * pre-emit critique: P5 H5 E4 S5 R5 V5 · weakest: E, system fonts replaced by Schibsted Grotesk, Instrument Sans, and DM Mono via expo-font
+ */
 :root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+  --color-paper: oklch(97.6% 0.011 88);
+  --color-paper-2: oklch(96.5% 0.02 160);
+  --color-paper-3: oklch(93% 0.036 160);
+  --color-sheet: oklch(99.4% 0.008 88);
+  --color-ink: oklch(21% 0.025 170);
+  --color-ink-2: oklch(31% 0.02 170);
+  --color-muted: oklch(49% 0.024 165);
+  --color-rule: oklch(86.5% 0.022 140);
+  --color-accent: oklch(48% 0.125 160);
+  --color-accent-deep: oklch(38% 0.105 162);
+  --color-accent-soft: oklch(90% 0.065 160);
+  --color-accent-ink: oklch(99% 0.006 160);
+  --color-focus: oklch(45% 0.14 160);
+  --font-display: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-outlier);
+  --font-rounded: var(--font-body);
   --font-serif: Georgia, 'Times New Roman', serif;
+  --radius-card: 14px;
+  --radius-input: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
 }

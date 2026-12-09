@@ -1,16 +1,18 @@
 // ============================================================
 // GROUP 5 – Smart QR Attendance System
 // Screen: Welcome Screen (index.tsx)
-// Design: Leaf Green (#4A7C59) + Warm Beige (#F5F0E8)
-// Fonts:  Poppins (title/buttons) + Nunito (labels)
+// Design: Hallmark Dose (Warm Morning Paper + Stamped Register Slip)
 // ============================================================
 
+import { loadSessionRequest } from '@/store/authSlice';
+import { AppDispatch, RootState } from '@/store/store';
 import { Ionicons } from '@expo/vector-icons';
-import * as SplashScreen from 'expo-splash-screen';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
 import {
   Animated,
+  Easing,
   StatusBar,
   StyleSheet,
   Text,
@@ -18,30 +20,20 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 
-import { Colors, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 
-SplashScreen.hideAsync();
-
-// ── Leaf decoration component ──────────────────────────────
-function LeafDecor({ style }: { style?: object }) {
-  return (
-    <View style={[styles.leafDecor, style]}>
-      <Ionicons name="leaf" size={28} color={Colors.darkGreen} />
-    </View>
-  );
-}
-
-// ── QR Icon with animated scan line ───────────────────────
-function AnimatedQRIcon() {
-  const scanAnim = useRef(new Animated.Value(0)).current;
+// ── QR Mark with animated scan line ────────────────────────
+function AnimatedQRMark() {
+    const [scanAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(scanAnim, {
           toValue: 1,
-          duration: 1800,
+          duration: 2000,
           useNativeDriver: true,
         }),
         Animated.timing(scanAnim, {
@@ -50,37 +42,34 @@ function AnimatedQRIcon() {
           useNativeDriver: true,
         }),
       ])
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scanAnim]);
 
   const scanLineTranslate = scanAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-55, 55],
+    outputRange: [-46, 46],
   });
 
   return (
     <View style={styles.qrWrapper}>
-      {/* Corner brackets */}
       <View style={[styles.corner, styles.cornerTL]} />
       <View style={[styles.corner, styles.cornerTR]} />
       <View style={[styles.corner, styles.cornerBL]} />
       <View style={[styles.corner, styles.cornerBR]} />
 
-      {/* QR grid dots */}
       <View style={styles.qrGrid}>
-        {/* Top row blocks */}
         <View style={styles.qrRow}>
           <View style={[styles.qrBlock, styles.qrBlockLg]} />
           <View style={styles.qrBlockSm} />
           <View style={[styles.qrBlock, styles.qrBlockLg]} />
         </View>
-        {/* Middle row */}
         <View style={styles.qrRow}>
           <View style={styles.qrBlockSm} />
-          <View style={[styles.qrBlockMd, { alignSelf: 'center' }]} />
+          <View style={styles.qrBlockMd} />
           <View style={styles.qrBlockSm} />
         </View>
-        {/* Bottom row */}
         <View style={styles.qrRow}>
           <View style={[styles.qrBlock, styles.qrBlockLg]} />
           <View style={styles.qrBlockSm} />
@@ -88,7 +77,6 @@ function AnimatedQRIcon() {
         </View>
       </View>
 
-      {/* Animated scan line */}
       <Animated.View
         style={[
           styles.scanLine,
@@ -99,115 +87,195 @@ function AnimatedQRIcon() {
   );
 }
 
-// ── Main Welcome Screen ─────────────────────────────────────
 export default function WelcomeScreen() {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(40)).current;
+    const dispatch = useDispatch<AppDispatch>();
+  const { profile } = useSelector((state: RootState) => state.auth);
+  const [fadeAnim] = useState(() => new Animated.Value(0.85));
+  const [slideAnim] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
+    dispatch(loadSessionRequest());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (profile) {
+      router.replace('/dashboard');
+    }
+  }, [profile]);
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 700,
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.leafGreen} />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.beige} />
 
-      {/* ── Hero Card (Green Top Section) ── */}
-      <View style={styles.heroCard}>
-        <LeafDecor style={styles.leafTopLeft} />
-        <LeafDecor style={[styles.leafTopLeft, styles.leafTopRight]} />
-        <AnimatedQRIcon />
-        <LeafDecor style={[styles.leafTopLeft, styles.leafBottomLeft]} />
-        <LeafDecor style={[styles.leafTopLeft, styles.leafBottomRight]} />
-      </View>
-
-      {/* ── Content Section ── */}
-      <Animated.View
-        style={[
-          styles.content,
-          { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
-        ]}
-      >
-        {/* Title */}
-        <View style={styles.titleSection}>
-          <Text style={styles.title}>Smart QR{'\n'}Attendance</Text>
-          <Text style={styles.tagline}>Scan. Track. Attend.</Text>
+      <View style={styles.inner}>
+        {/* Top Register Identifier */}
+        <View style={styles.topRow}>
+          <Text style={styles.courseCode}>CS101</Text>
+          <Text style={styles.groupTag}>Group 5</Text>
         </View>
 
-        {/* Group Badge */}
-        <View style={styles.badge}>
-          <Ionicons name="people" size={16} color={Colors.leafGreen} />
-          <Text style={styles.badgeText}>Group 5  ·  CS101</Text>
+        {/* Signature Visual: Tinted Tray + Stamped Attendance Slip */}
+        <View style={styles.tray}>
+          <View style={styles.slipCard}>
+            <View style={styles.slipHeader}>
+              <Text style={styles.slipTitle}>Session check-in</Text>
+              <View style={styles.stampBadge}>
+                <Text style={styles.stampText}>Verified</Text>
+              </View>
+            </View>
+
+            <View style={styles.dashedRule} />
+
+            <View style={styles.qrStage}>
+              <AnimatedQRMark />
+            </View>
+
+            <View style={styles.slipFooter}>
+              <Text style={styles.slipMeta}>15 min window</Text>
+              <Text style={styles.slipMeta}>QR register</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Buttons */}
-        <View style={styles.buttonGroup}>
+        {/* Bottom Copy + Primary Action */}
+        <Animated.View
+          style={[
+            styles.bottomSection,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          <View style={styles.titleBlock}>
+            <Text style={styles.title}>Smart QR{'\n'}Attendance</Text>
+            <Text style={styles.tagline}>
+              Scan classroom QR codes to log and verify your attendance on the spot.
+            </Text>
+          </View>
+
           <TouchableOpacity
             style={styles.btnPrimary}
             onPress={() => router.push('/login')}
             activeOpacity={0.85}
+            accessibilityRole="button"
           >
             <Ionicons name="scan-outline" size={20} color={Colors.white} />
-            <Text style={styles.btnPrimaryText}>Get Started</Text>
+            <Text style={styles.btnPrimaryText}>Get started</Text>
           </TouchableOpacity>
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
     </SafeAreaView>
   );
 }
 
-// ── Styles ──────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.beige,
   },
+  inner: {
+    flex: 1,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xl,
+    justifyContent: 'space-between',
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.rule,
+  },
+  courseCode: {
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  groupTag: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textMuted,
+  },
 
-  // Hero Card
-  heroCard: {
-    backgroundColor: Colors.leafGreen,
-    borderBottomLeftRadius: Radius.xl,
-    borderBottomRightRadius: Radius.xl,
+  // Tinted Tray & Register Slip
+  tray: {
+    backgroundColor: Colors.creamWhite,
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
+  },
+  slipCard: {
+    backgroundColor: Colors.white,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  slipHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  slipTitle: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+  },
+  stampBadge: {
+    borderWidth: 1.5,
+    borderColor: Colors.leafGreen,
+    backgroundColor: Colors.presentBg,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    transform: [{ rotate: '-2deg' }],
+  },
+  stampText: {
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xs,
+    color: Colors.leafGreen,
+  },
+  dashedRule: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Colors.rule,
+  },
+  qrStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.xxxl,
-    flex: 0.48,
+    paddingVertical: Spacing.sm,
   },
-  leafDecor: {
-    position: 'absolute',
-    opacity: 0.35,
-  },
-  leafTopLeft: { top: Spacing.md, left: Spacing.lg },
-  leafTopRight: { left: undefined, right: Spacing.lg },
-  leafBottomLeft: { top: undefined, bottom: Spacing.md },
-  leafBottomRight: { top: undefined, left: undefined, bottom: Spacing.md, right: Spacing.lg },
-
-  // QR Icon
   qrWrapper: {
-    width: 160,
-    height: 160,
+    width: 132,
+    height: 132,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   corner: {
     position: 'absolute',
-    width: 24,
-    height: 24,
-    borderColor: Colors.white,
-    borderWidth: 3,
+    width: 20,
+    height: 20,
+    borderColor: Colors.textPrimary,
+    borderWidth: 2.5,
   },
   cornerTL: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0 },
   cornerTR: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0 },
@@ -222,106 +290,65 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     alignItems: 'center',
   },
-  qrBlock: { backgroundColor: Colors.white, borderRadius: 2 },
-  qrBlockLg: { width: 36, height: 36 },
-  qrBlockMd: { width: 20, height: 20, backgroundColor: Colors.white, borderRadius: 2 },
-  qrBlockSm: { width: 10, height: 10, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 2 },
+  qrBlock: { backgroundColor: Colors.textPrimary, borderRadius: 2 },
+  qrBlockLg: { width: 28, height: 28 },
+  qrBlockMd: { width: 16, height: 16, backgroundColor: Colors.leafGreen, borderRadius: 2 },
+  qrBlockSm: { width: 8, height: 8, backgroundColor: Colors.rule, borderRadius: 2 },
   scanLine: {
     position: 'absolute',
-    width: '80%',
-    height: 2.5,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderRadius: 2,
-    shadowColor: Colors.white,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 6,
-    elevation: 4,
+    width: '86%',
+    height: 2,
+    backgroundColor: Colors.leafGreen,
+  },
+  slipFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.rule,
+  },
+  slipMeta: {
+    fontFamily: FontFamily.mono,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
 
-  // Content
-  content: {
-    flex: 0.52,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
+  // Bottom Copy & CTA
+  bottomSection: {
+    gap: Spacing.lg,
   },
-  titleSection: {
-    alignItems: 'center',
+  titleBlock: {
     gap: Spacing.sm,
   },
   title: {
+    fontFamily: FontFamily.display,
     fontSize: FontSize.hero,
-    fontWeight: '700',
     color: Colors.textPrimary,
-    textAlign: 'center',
-    lineHeight: 40,
-    letterSpacing: -0.5,
+    lineHeight: 38,
+    letterSpacing: -0.9,
   },
   tagline: {
+    fontFamily: FontFamily.body,
     fontSize: FontSize.md,
-    color: Colors.olive,
-    textAlign: 'center',
-    letterSpacing: 0.3,
-  },
-
-  // Badge
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Colors.white,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.card,
-  },
-  badgeText: {
-    fontSize: FontSize.sm,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-    letterSpacing: 0.2,
-  },
-
-  // Buttons
-  buttonGroup: {
-    width: '100%',
-    gap: Spacing.md,
+    color: Colors.textSecondary,
+    lineHeight: 23,
   },
   btnPrimary: {
     backgroundColor: Colors.leafGreen,
-    height: 56,
-    borderRadius: Radius.pill,
+    height: 52,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.midGreen,
+    borderBottomWidth: 3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    ...Shadow.button,
   },
   btnPrimaryText: {
+    fontFamily: FontFamily.bodyMedium,
     color: Colors.white,
     fontSize: FontSize.md,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-  },
-  btnSecondary: {
-    height: 56,
-    borderRadius: Radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    borderWidth: 1.5,
-    borderColor: Colors.darkGreen,
-    backgroundColor: Colors.beige,
-  },
-  btnSecondaryText: {
-    color: Colors.darkGreen,
-    fontSize: FontSize.md,
-    fontWeight: '500',
-    letterSpacing: 0.3,
   },
 });
