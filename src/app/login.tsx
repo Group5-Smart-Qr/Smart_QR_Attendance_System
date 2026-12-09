@@ -26,7 +26,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { COURSES, SECTIONS } from '@/types/attendance';
 
 function InputField({
   label,
@@ -46,7 +45,7 @@ function InputField({
   value: string;
   onChangeText: (t: string) => void;
   placeholder: string;
-  keyboardType?: 'default' | 'numeric';
+  keyboardType?: 'default' | 'numeric' | 'email-address';
   secureTextEntry?: boolean;
   isPassword?: boolean;
   showPassword?: boolean;
@@ -99,57 +98,13 @@ function InputField({
   );
 }
 
-function ChipSelector({
-  label,
-  options,
-  selected,
-  onSelect,
-}: {
-  label: string;
-  options: string[];
-  selected: string;
-  onSelect: (v: string) => void;
-}) {
-  return (
-    <View style={styles.fieldGroup}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.chipRow}>
-          {options.map((opt) => (
-            <TouchableOpacity
-              key={opt}
-              style={[
-                styles.chip,
-                selected === opt && styles.chipSelected,
-              ]}
-              onPress={() => onSelect(opt)}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  selected === opt && styles.chipTextSelected,
-                ]}
-              >
-                {opt}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
-}
-
 export default function LoginScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  const [studentId, setStudentId] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [studentName, setStudentName] = useState('');
-  const [course, setCourse] = useState(COURSES[0]);
-  const [section, setSection] = useState(SECTIONS[0]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -187,8 +142,9 @@ export default function LoginScreen() {
     setError('');
     dispatch(clearAuthError());
 
-    if (!studentId.trim()) {
-      setError('Please enter your Student ID #.');
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
       shake();
       return;
     }
@@ -206,18 +162,16 @@ export default function LoginScreen() {
     if (mode === 'login') {
       dispatch(
         loginRequest({
-          studentId: studentId.trim(),
+          email: trimmedEmail,
           password: password.trim(),
         })
       );
     } else {
       dispatch(
         registerRequest({
-          studentId: studentId.trim(),
+          email: trimmedEmail,
           password: password.trim(),
-          studentName: studentName.trim() || `Student ${studentId.trim()}`,
-          course,
-          section,
+          studentName: studentName.trim() || trimmedEmail.split('@')[0],
         })
       );
     }
@@ -252,12 +206,12 @@ export default function LoginScreen() {
           {/* Left-Aligned Header */}
           <View style={styles.header}>
             <Text style={styles.headerTitle}>
-              {mode === 'login' ? 'Student sign in' : 'Create student account'}
+              {mode === 'login' ? 'Sign in' : 'Create account'}
             </Text>
             <Text style={styles.headerSubtitle}>
               {mode === 'login'
-                ? 'Use your Student ID and password to open your attendance register.'
-                : 'Register your Student ID, course, and section to begin scanning.'}
+                ? 'Use your email and password to open your attendance register.'
+                : 'Create an account with your email to begin scanning IDs.'}
             </Text>
           </View>
 
@@ -316,13 +270,12 @@ export default function LoginScreen() {
             ]}
           >
             <InputField
-              label="Student ID"
-              icon="id-card-outline"
-              value={studentId}
-              onChangeText={setStudentId}
-              placeholder="e.g. 2024305392"
-              keyboardType="numeric"
-              mono
+              label="Email"
+              icon="mail-outline"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="e.g. name@example.com"
+              keyboardType="email-address"
             />
 
             {mode === 'register' && (
@@ -359,24 +312,6 @@ export default function LoginScreen() {
                 showPassword={showConfirmPassword}
                 onTogglePassword={() => setShowConfirmPassword(!showConfirmPassword)}
               />
-            )}
-
-            {mode === 'register' && (
-              <>
-                <ChipSelector
-                  label="Course"
-                  options={COURSES}
-                  selected={course}
-                  onSelect={setCourse}
-                />
-
-                <ChipSelector
-                  label="Section"
-                  options={SECTIONS}
-                  selected={section}
-                  onSelect={setSection}
-                />
-              </>
             )}
 
             {error ? (
@@ -563,33 +498,6 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     padding: Spacing.xs,
-  },
-
-  // Plastic Choice Keys
-  chipRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingVertical: 2,
-  },
-  chip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.rule,
-    backgroundColor: Colors.beige,
-  },
-  chipSelected: {
-    backgroundColor: Colors.mintSoft,
-    borderColor: Colors.leafGreen,
-  },
-  chipText: {
-    fontFamily: FontFamily.bodyMedium,
-    fontSize: FontSize.xs,
-    color: Colors.textSecondary,
-  },
-  chipTextSelected: {
-    color: Colors.textPrimary,
   },
 
   // Error

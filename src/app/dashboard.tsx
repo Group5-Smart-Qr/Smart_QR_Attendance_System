@@ -28,7 +28,6 @@ import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme
 import { fetchAttendanceRequest } from '@/store/attendanceSlice';
 import { clearAuthError, logoutRequest, updateProfileRequest } from '@/store/authSlice';
 import { AppDispatch, RootState } from '@/store/store';
-import { COURSES, SECTIONS } from '@/types/attendance';
 
 export default function DashboardScreen() {
   const params = useLocalSearchParams<{
@@ -44,15 +43,13 @@ export default function DashboardScreen() {
   const authError = useSelector((state: RootState) => state.auth.error);
   const stats = useSelector((state: RootState) => state.attendance.stats);
 
-  const studentId = profile?.studentId || params.studentId || '';
-  const currentName = profile?.studentName || params.studentName || 'Student';
-  const currentCourse = profile?.course || params.course || COURSES[0];
-  const currentSection = profile?.section || params.section || SECTIONS[0];
+  const studentId = profile?.email || profile?.studentId || params.studentId || '';
+  const currentName = profile?.studentName || params.studentName || 'User';
+  const currentCourse = profile?.course || params.course || '';
+  const currentSection = profile?.section || params.section || '';
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState(currentName);
-  const [editCourse, setEditCourse] = useState(currentCourse);
-  const [editSection, setEditSection] = useState(currentSection);
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const loggingOut = useRef(false);
@@ -96,21 +93,17 @@ export default function DashboardScreen() {
 
   function handleOpenEditProfile() {
     setEditName(currentName);
-    setEditCourse(currentCourse);
-    setEditSection(currentSection);
     setShowEditModal(true);
   }
 
   function handleSaveProfile() {
     if (!editName.trim()) {
-      Alert.alert('Validation', 'Please enter a valid student name.');
+      Alert.alert('Validation', 'Please enter a valid name.');
       return;
     }
     dispatch(
       updateProfileRequest({
         studentName: editName.trim(),
-        course: editCourse,
-        section: editSection,
       })
     );
     setShowEditModal(false);
@@ -210,9 +203,9 @@ export default function DashboardScreen() {
         {/* Primary Action: Scan QR */}
         <ScanButton onPress={handleScanPress} />
 
-        {/* Student Profile Sheet */}
+        {/* Account Profile Sheet */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Student profile</Text>
+          <Text style={styles.sectionTitle}>Account</Text>
           <TouchableOpacity
             onPress={handleOpenEditProfile}
             style={styles.textAction}
@@ -314,8 +307,8 @@ export default function DashboardScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Edit student profile</Text>
-              <Text style={styles.modalIdHint}>{studentId}</Text>
+              <Text style={styles.modalTitle}>Edit profile</Text>
+              <Text style={styles.modalIdHint} numberOfLines={1}>{studentId}</Text>
             </View>
 
             <View style={styles.inputGroup}>
@@ -327,60 +320,6 @@ export default function DashboardScreen() {
                 placeholder="Enter your full name"
                 placeholderTextColor={Colors.textMuted}
               />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Course</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.chipRow}>
-                  {COURSES.map((c) => (
-                    <TouchableOpacity
-                      key={c}
-                      style={[
-                        styles.modalChip,
-                        editCourse === c && styles.modalChipSelected,
-                      ]}
-                      onPress={() => setEditCourse(c)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.modalChipText,
-                          editCourse === c && styles.modalChipTextSelected,
-                        ]}
-                      >
-                        {c}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </ScrollView>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Section</Text>
-              <View style={styles.chipRow}>
-                {SECTIONS.map((s) => (
-                  <TouchableOpacity
-                    key={s}
-                    style={[
-                      styles.modalChip,
-                      editSection === s && styles.modalChipSelected,
-                    ]}
-                    onPress={() => setEditSection(s)}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.modalChipText,
-                        editSection === s && styles.modalChipTextSelected,
-                      ]}
-                    >
-                      {s}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
             </View>
 
             <View style={styles.modalButtonRow}>
@@ -732,31 +671,6 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     borderWidth: 1,
     borderColor: Colors.rule,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingVertical: 2,
-  },
-  modalChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.rule,
-    backgroundColor: Colors.beige,
-  },
-  modalChipSelected: {
-    backgroundColor: Colors.mintSoft,
-    borderColor: Colors.leafGreen,
-  },
-  modalChipText: {
-    fontFamily: FontFamily.bodyMedium,
-    fontSize: FontSize.xs,
-    color: Colors.textSecondary,
-  },
-  modalChipTextSelected: {
-    color: Colors.textPrimary,
   },
   modalButtonRow: {
     flexDirection: 'row',

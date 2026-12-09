@@ -4,14 +4,44 @@ export interface ParsedQR {
   details?: string;
   startTime?: string;
   status?: 'present' | 'late';
+  studentName?: string;
+  studentId?: string;
+  course?: string;
+  section?: string;
   raw: string;
+}
+
+const PRODUCT_KEYWORDS =
+  /\b(gtin|upc|ean|sku|barcode|price|php|usd|lot|batch|exp|expiry|best\s*before|net\s*wt|ingredients|calories|nutrition|product|receipt|invoice|order\s*#?)\b/i;
+
+function isPersonName(value: string): boolean {
+  const s = value.trim();
+  if (s.length < 4 || s.length > 80) return false;
+  if (/\d/.test(s) || /https?:\/\/|www\.|@/i.test(s)) return false;
+  if (PRODUCT_KEYWORDS.test(s)) return false;
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ.'\-\s]+$/.test(s)) return false;
+  const words = s.split(/\s+/).filter((w) => /[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/.test(w));
+  return words.length >= 2 && words.length <= 6;
+}
+
+function isPersonId(value: string): boolean {
+  const s = value.trim();
+  if (s.length < 4 || s.length > 24) return false;
+  if (!/^[A-Za-z0-9\-_]+$/.test(s)) return false;
+  const digits = (s.match(/\d/g) || []).length;
+  return digits >= 3;
 }
 
 export function parseQRData(raw: string): ParsedQR | null {
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
 
-  // 1. System Prefix format
+  // Reject pure numeric product barcodes (EAN/UPC/SKU) and obvious product/food QRs
+  if (/^\d+$/.test(trimmed) || PRODUCT_KEYWORDS.test(trimmed)) {
+    return null;
+  }
+
+  // 1. System Classroom Attendance Prefix
   if (
     trimmed.startsWith('SMART-QR-ATTEND|') ||
     trimmed.startsWith('ATTENDANCE|') ||
@@ -28,27 +58,44 @@ export function parseQRData(raw: string): ParsedQR | null {
     };
   }
 
-  // 2. JSON Format
-  if (
-    (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-    (trimmed.startsWith('[') && trimmed.endsWith(']'))
-  ) {
+  // 2. vCard Person ID (BEGIN:VCARD)
+  if (/^BEGIN:VCARD/i.test(trimmed)) {
+    const fn = trimmed.match(/^FN[^:]*:(.+)$/im)?.[1]?.trim();
+    const uid =
+      trimmed.match(/^UID[^:]*:(.+)$/im)?.[1]?.trim() ||
+      trimmed.match(/^X-ID[^:]*:(.+)$/im)?.[1]?.trim() ||
+      trimmed.match(/^TEL[^:]*:(.+)$/im)?.[1]?.trim();
+    const org = trimmed.match(/^ORG[^:]*:(.+)$/im)?.[1]?.trim();
+    if (fn && isPersonName(fn)) {
+      return {
+        subject: 'CS101',
+        formatType: 'Person ID (vCard)',
+        studentName: fn,
+        studentId: uid || 'ID-VCARD',
+        course: org || undefined,
+        raw: trimmed,
+      };
+    }
+    return null;
+  }
+
+  // 3. JSON Format (Person ID or Classroom Attendance only)
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (typeof parsed === 'object' && parsed !== null) {
-        const candidateSubject =
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const rawName = String(parsed.studentName || parsed.fullName || parsed.name || '').trim();
+        const rawId = String(parsed.studentId || parsed.idNumber || parsed.empId || parsed.id || '').trim();
+        const hasPerson = isPersonName(rawName) && isPersonId(rawId);
+
+        const rawSubject =
           parsed.subject ||
           parsed.subjectName ||
-          parsed.course ||
           parsed.courseCode ||
-          parsed.courseName ||
-          parsed.class ||
           parsed.className ||
-          parsed.title ||
-          parsed.code ||
-          parsed.name ||
-          parsed.id ||
-          'Online QR Class';
+          parsed.class;
+
+        if (!hasPerson && !rawSubject) return null;
 
         const extraInfo = [
           parsed.section ? `Sec ${parsed.section}` : null,
@@ -59,14 +106,18 @@ export function parseQRData(raw: string): ParsedQR | null {
           .join(', ');
 
         return {
-          subject: String(candidateSubject).trim(),
-          formatType: 'Online JSON QR',
+          subject: rawSubject ? String(rawSubject).trim() : 'CS101',
+          formatType: hasPerson ? 'Person ID (JSON)' : 'Online JSON QR',
           details: extraInfo || undefined,
           startTime: typeof parsed.startTime === 'string' ? parsed.startTime.trim() : undefined,
           status:
             parsed.status === 'present' || parsed.status === 'late'
               ? parsed.status
               : undefined,
+          studentName: hasPerson ? rawName : undefined,
+          studentId: hasPerson ? rawId : undefined,
+          course: parsed.course ? String(parsed.course).trim() : undefined,
+          section: parsed.section ? String(parsed.section).trim() : undefined,
           raw: trimmed,
         };
       }
@@ -75,7 +126,7 @@ export function parseQRData(raw: string): ParsedQR | null {
     }
   }
 
-  // 3. Web URL QR Code
+  // 4. Web URL QR Code (only accept explicit attendance/person query params; reject product/promo URLs)
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
@@ -90,9 +141,7 @@ export function parseQRData(raw: string): ParsedQR | null {
         params.get('subject') ||
         params.get('course') ||
         params.get('class') ||
-        params.get('code') ||
-        params.get('title') ||
-        params.get('name');
+        params.get('code');
 
       if (subjectParam) {
         return {
@@ -103,12 +152,36 @@ export function parseQRData(raw: string): ParsedQR | null {
         };
       }
     } catch {
-      // URL parse failed, continue
+      // URL parse failed
+    }
+    return null;
+  }
+
+  // 5. Delimited Person ID (USTP "NAME\tID\tCOURSE" and other school/org IDs using tab, |, comma, ;, or newline)
+  const parts = trimmed
+    .split(/[\t|\r\n,;]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length >= 2 && parts.length <= 6) {
+    const nameIdx = parts.findIndex(isPersonName);
+    const idIdx = parts.findIndex((p, i) => i !== nameIdx && isPersonId(p));
+    if (nameIdx !== -1 && idIdx !== -1) {
+      const extras = parts.filter((_, i) => i !== nameIdx && i !== idIdx);
+      return {
+        subject: 'CS101',
+        formatType: 'Person ID QR',
+        studentName: parts[nameIdx],
+        studentId: parts[idIdx],
+        course: extras[0] || undefined,
+        section: extras[1] || undefined,
+        raw: trimmed,
+      };
     }
   }
 
-  // 4. Key-Value text
-  const kvMatch = trimmed.match(/(?:subject|course|class|title|code)[:=]\s*([^,\n\r|;]+)/i);
+  // 6. Key-Value classroom text (e.g. "subject: CS101")
+  const kvMatch = trimmed.match(/(?:subject|course|class)[:=]\s*([^,\n\r|;]+)/i);
   if (kvMatch && kvMatch[1]) {
     return {
       subject: kvMatch[1].trim(),

@@ -103,11 +103,10 @@ export default function ScannerScreen() {
       }
       setScannedInfo(parsed);
 
-      const activeId = profile?.studentId || String(studentId || '');
-      const activeName = profile?.studentName || String(studentName || 'Student');
-      const activeCourse =
-        profile?.course || String(course || 'BS Information Technology');
-      const activeSection = profile?.section || String(section || 'IT-3A');
+      const activeId = parsed.studentId || profile?.studentId || String(studentId || '');
+      const activeName = parsed.studentName || profile?.studentName || String(studentName || 'Student');
+      const activeCourse = parsed.course || profile?.course || String(course || '—');
+      const activeSection = parsed.section || profile?.section || String(section || '—');
 
       const targetStudentId = activeId.trim();
       const currentSubject = parsed.subject.trim().toLowerCase();
@@ -265,7 +264,7 @@ export default function ScannerScreen() {
           <View style={styles.hintBox}>
             <Ionicons name="qr-code-outline" size={18} color={Colors.leafGreen} />
             <Text style={styles.hintText}>
-              Align any classroom or generated attendance QR code inside the frame.
+              Align a student or person ID QR code (e.g. USTP ID) inside the frame.
             </Text>
           </View>
         )}
