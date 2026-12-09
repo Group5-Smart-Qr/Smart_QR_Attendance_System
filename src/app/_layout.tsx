@@ -10,7 +10,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 
-import { AttendanceProvider } from '@/context/attendance-context';
 import { store } from '@/store/store';
 
 SplashScreen.preventAutoHideAsync();
@@ -36,16 +35,14 @@ export default function RootLayout() {
 
   return (
     <Provider store={store}>
-      <AttendanceProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="login" />
-          <Stack.Screen name="dashboard" />
-          <Stack.Screen name="scanner" />
-          <Stack.Screen name="attendance-result" />
-          <Stack.Screen name="history" />
-        </Stack>
-      </AttendanceProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="dashboard" />
+        <Stack.Screen name="scanner" />
+        <Stack.Screen name="attendance-result" />
+        <Stack.Screen name="history" />
+      </Stack>
     </Provider>
   );
 }
