@@ -119,6 +119,15 @@ export default function LoginScreen() {
     (state: RootState) => state.auth
   );
   const activeMode = registered ? 'login' : mode;
+  const [prevRegistered, setPrevRegistered] = useState(false);
+  if (registered !== prevRegistered) {
+    setPrevRegistered(registered);
+    if (registered) {
+      setMode('login');
+      setPassword('');
+      setConfirmPassword('');
+    }
+  }
   const [localError, setError] = useState('');
   const error = localError || authError || '';
   const [shakeAnim] = useState(() => new Animated.Value(0));
@@ -376,7 +385,7 @@ export default function LoginScreen() {
           >
             <Text style={styles.switchModeText}>
               {activeMode === 'login'
-                ? 'Need a student account? '
+                ? 'Need an account? '
                 : 'Already registered? '}
               <Text style={styles.switchModeBold}>
                 {activeMode === 'login' ? 'Register' : 'Log in'}

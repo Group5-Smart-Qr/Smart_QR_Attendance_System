@@ -67,6 +67,8 @@ export default function HistoryScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [subjectInput, setSubjectInput] = useState('');
+  const [studentNameInput, setStudentNameInput] = useState('');
+  const [studentIdInput, setStudentIdInput] = useState('');
   const [statusInput, setStatusInput] = useState<AttendanceStatus>('present');
   const [confirmAction, setConfirmAction] = useState<
     { type: 'delete'; record: AttendanceRecord } | { type: 'clear' } | null
@@ -85,6 +87,8 @@ export default function HistoryScreen() {
     dispatch(clearAttendanceError());
     setEditingRecord(null);
     setSubjectInput('');
+    setStudentNameInput('');
+    setStudentIdInput('');
     setStatusInput('present');
     setModalVisible(true);
   }
@@ -114,8 +118,8 @@ export default function HistoryScreen() {
     } else {
       dispatch(
         createAttendanceRequest({
-          studentId: profile?.studentId || studentId || 'N/A',
-          studentName: profile?.studentName || studentName || 'Student',
+          studentId: studentIdInput.trim() || profile?.studentId || studentId || 'N/A',
+          studentName: studentNameInput.trim() || profile?.studentName || studentName || 'Student',
           course: profile?.course || course || '—',
           section: profile?.section || section || '—',
           subject: trimmedSubject,
@@ -307,7 +311,7 @@ export default function HistoryScreen() {
               {editingRecord ? 'Edit Attendance' : 'Add Attendance'}
             </Text>
 
-            <Text style={styles.inputLabel}>Subject</Text>
+            <Text style={styles.inputLabel}>Subject / Event</Text>
             <TextInput
               style={styles.input}
               value={subjectInput}
@@ -316,6 +320,28 @@ export default function HistoryScreen() {
               placeholderTextColor={Colors.textMuted}
               autoCapitalize="characters"
             />
+
+            {!editingRecord && (
+              <>
+                <Text style={styles.inputLabel}>Student name (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={studentNameInput}
+                  onChangeText={setStudentNameInput}
+                  placeholder="e.g. Juan Dela Cruz"
+                  placeholderTextColor={Colors.textMuted}
+                />
+
+                <Text style={styles.inputLabel}>Student ID (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={studentIdInput}
+                  onChangeText={setStudentIdInput}
+                  placeholder="e.g. 2024305424"
+                  placeholderTextColor={Colors.textMuted}
+                />
+              </>
+            )}
 
             <Text style={styles.inputLabel}>Status</Text>
             <View style={styles.statusRow}>
