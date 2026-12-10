@@ -340,7 +340,7 @@ export default function ScannerScreen() {
             </View>
 
             <Text style={styles.duplicateNotice}>
-              Only one attendance record per subject is allowed each day.
+              Only one attendance record per event is allowed each day.
             </Text>
 
             <View style={styles.modalActions}>

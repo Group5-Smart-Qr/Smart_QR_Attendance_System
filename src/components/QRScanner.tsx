@@ -68,7 +68,7 @@ export function QRScanner({ onScanned, active }: QRScannerProps) {
 
           <Text style={styles.permissionTitle}>Camera access needed</Text>
           <Text style={styles.permissionSubtitle}>
-            Allow camera access so the scanner can read classroom QR codes and log your attendance.
+            Allow camera access so the scanner can read student and person ID QR codes.
           </Text>
 
           <TouchableOpacity

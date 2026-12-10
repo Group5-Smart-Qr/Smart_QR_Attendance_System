@@ -104,7 +104,7 @@ export default function HistoryScreen() {
   function handleSaveRecord() {
     const trimmedSubject = subjectInput.trim();
     if (!trimmedSubject) {
-      Alert.alert('Validation', 'Please enter a subject code or name.');
+      Alert.alert('Validation', 'Please enter an event or class name.');
       return;
     }
 
@@ -281,7 +281,7 @@ export default function HistoryScreen() {
           <Text style={styles.emptyTitle}>No records found</Text>
           <Text style={styles.emptySubtitle}>
             {activeFilter === 'all'
-              ? 'You have not marked any attendance yet. Scan a classroom QR code or tap + to add one.'
+              ? 'No attendance recorded yet. Scan a student ID QR code or tap + to add one.'
               : `No attendance entries found with status "${activeFilter}".`}
           </Text>
         </View>
@@ -311,7 +311,7 @@ export default function HistoryScreen() {
               {editingRecord ? 'Edit Attendance' : 'Add Attendance'}
             </Text>
 
-            <Text style={styles.inputLabel}>Subject / Event</Text>
+            <Text style={styles.inputLabel}>Event / Class</Text>
             <TextInput
               style={styles.input}
               value={subjectInput}

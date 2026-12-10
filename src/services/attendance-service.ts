@@ -67,7 +67,7 @@ export async function createAttendanceRecord(input: {
 
     if (error) {
         if (error.code === '23505') {
-            throw new Error('Attendance for this subject is already recorded today.');
+            throw new Error('Attendance for this event is already recorded today.');
         }
         throw new Error(error.message);
     }

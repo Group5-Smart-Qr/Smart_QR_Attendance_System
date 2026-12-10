@@ -68,7 +68,7 @@ export function AttendanceCard({
       {/* Slip Header: Subject + Confirmation Stamp */}
       <View style={styles.headerRow}>
         <View style={styles.subjectBlock}>
-          <Text style={styles.subjectLabel}>Subject</Text>
+          <Text style={styles.subjectLabel}>Event / Class</Text>
           <Text style={styles.subjectText} numberOfLines={1}>
             {subject || 'CS101'}
           </Text>
