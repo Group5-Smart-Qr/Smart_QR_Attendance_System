@@ -210,7 +210,7 @@ export default function LoginScreen() {
           <View style={styles.topBar}>
             <TouchableOpacity
               style={styles.backBtn}
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               activeOpacity={0.7}
               accessibilityLabel="Go back"
             >

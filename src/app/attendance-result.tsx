@@ -88,7 +88,7 @@ export default function AttendanceResultScreen() {
         <View style={styles.topBar}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))}
             activeOpacity={0.7}
             accessibilityLabel="Go back"
           >

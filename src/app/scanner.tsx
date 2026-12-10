@@ -196,7 +196,11 @@ export default function ScannerScreen() {
   }
 
   function goToDashboard() {
-    router.back();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/dashboard');
+    }
   }
 
   function goToHistory() {

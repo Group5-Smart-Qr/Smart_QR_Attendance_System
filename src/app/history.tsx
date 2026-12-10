@@ -195,7 +195,7 @@ export default function HistoryScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.squareBtn}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))}
           activeOpacity={0.7}
           accessibilityLabel="Go back"
         >
