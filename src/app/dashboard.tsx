@@ -4,6 +4,7 @@
 // Design: Hallmark Dose (Warm Morning Paper + Ink Clock Band + Ledger Stats)
 // ============================================================
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -51,6 +52,35 @@ export default function DashboardScreen() {
 
   const [eventName, setEventName] = useState('CS101');
   const [eventStartTime, setEventStartTime] = useState('');
+  const [eventPeriod, setEventPeriod] = useState<'AM' | 'PM'>('AM');
+  const sessionKey = `active_session_${profile?.id || 'default'}`;
+
+  useEffect(() => {
+    AsyncStorage.getItem(sessionKey)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.eventName === 'string') setEventName(saved.eventName);
+        if (typeof saved.eventStartTime === 'string') setEventStartTime(saved.eventStartTime);
+        if (saved.eventPeriod === 'AM' || saved.eventPeriod === 'PM') {
+          setEventPeriod(saved.eventPeriod);
+        }
+      })
+      .catch(() => {});
+  }, [sessionKey]);
+
+  function persistSession(next: {
+    eventName?: string;
+    eventStartTime?: string;
+    eventPeriod?: 'AM' | 'PM';
+  }) {
+    const payload = {
+      eventName: next.eventName ?? eventName,
+      eventStartTime: next.eventStartTime ?? eventStartTime,
+      eventPeriod: next.eventPeriod ?? eventPeriod,
+    };
+    AsyncStorage.setItem(sessionKey, JSON.stringify(payload)).catch(() => {});
+  }
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const loggingOut = useRef(false);
@@ -122,10 +152,11 @@ export default function DashboardScreen() {
 
   function handleScanPress() {
     const trimmedTime = eventStartTime.trim();
-    if (trimmedTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(trimmedTime)) {
-      Alert.alert('Invalid Start Time', 'Enter 24-hour time as HH:MM (e.g. 08:00 or 13:30), or leave blank.');
+    if (trimmedTime && !/^(0?[1-9]|1[0-2]):[0-5]\d$/.test(trimmedTime)) {
+      Alert.alert('Invalid Start Time', 'Enter 12-hour time as HH:MM (e.g. 08:00 or 01:30), or leave blank.');
       return;
     }
+    const formattedStart = trimmedTime ? `${trimmedTime} ${eventPeriod}` : '';
     router.push({
       pathname: '/scanner',
       params: {
@@ -134,7 +165,7 @@ export default function DashboardScreen() {
         course: currentCourse,
         section: currentSection,
         eventName: eventName.trim() || 'CS101',
-        startTime: trimmedTime,
+        startTime: formattedStart,
       },
     });
   }
@@ -216,23 +247,43 @@ export default function DashboardScreen() {
               <TextInput
                 style={styles.sessionInput}
                 value={eventName}
-                onChangeText={setEventName}
+                onChangeText={(v) => {
+                  setEventName(v);
+                  persistSession({ eventName: v });
+                }}
                 placeholder="e.g. CS101, BSIT Assembly"
                 placeholderTextColor={Colors.textMuted}
               />
             </View>
 
             <View style={styles.sessionTimeCol}>
-              <Text style={styles.sessionLabel}>Start (HH:MM)</Text>
-              <TextInput
-                style={[styles.sessionInput, styles.sessionInputMono]}
-                value={eventStartTime}
-                onChangeText={setEventStartTime}
-                placeholder="08:00"
-                placeholderTextColor={Colors.textMuted}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-              />
+              <Text style={styles.sessionLabel}>Start time</Text>
+              <View style={styles.timeInputRow}>
+                <TextInput
+                  style={[styles.sessionInput, styles.sessionInputMono, { flex: 1 }]}
+                  value={eventStartTime}
+                  onChangeText={(v) => {
+                    setEventStartTime(v);
+                    persistSession({ eventStartTime: v });
+                  }}
+                  placeholder="08:00"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                />
+                <TouchableOpacity
+                  style={styles.periodBtn}
+                  onPress={() => {
+                    const next = eventPeriod === 'AM' ? 'PM' : 'AM';
+                    setEventPeriod(next);
+                    persistSession({ eventPeriod: next });
+                  }}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Toggle AM or PM"
+                >
+                  <Text style={styles.periodBtnText}>{eventPeriod}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
           <Text style={styles.sessionHint}>
@@ -560,6 +611,25 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.mono,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
+  },
+  timeInputRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  periodBtn: {
+    width: 44,
+    height: 42,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.leafGreen,
+    backgroundColor: Colors.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  periodBtnText: {
+    fontFamily: FontFamily.monoMedium,
+    fontSize: FontSize.xs,
+    color: Colors.textPrimary,
   },
   sessionHint: {
     fontFamily: FontFamily.body,

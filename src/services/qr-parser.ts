@@ -195,9 +195,14 @@ export function parseQRData(raw: string): ParsedQR | null {
 
 export function computeStatus(now: Date, parsed: ParsedQR): 'present' | 'late' {
   if (parsed.status) return parsed.status;
-  const match = parsed.startTime?.match(/^(\d{1,2}):(\d{2})$/);
+  const match = parsed.startTime?.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
   if (!match) return 'present';
-  const startMinutes = Number(match[1]) * 60 + Number(match[2]);
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const period = match[3]?.toUpperCase();
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  const startMinutes = hours * 60 + minutes;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   return nowMinutes > startMinutes + 15 ? 'late' : 'present';
 }

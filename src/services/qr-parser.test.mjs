@@ -50,9 +50,13 @@ assert.equal(parseQRData('Potato Chips\t480001664\tPHP 25.00'), null);
 assert.equal(parseQRData('{"product":"Milo","price":15}'), null);
 assert.equal(parseQRData('random-unrecognized-text'), null);
 
-// 5. 15-minute cutoff boundary
+// 5. 15-minute cutoff boundary (24-hour and 12-hour AM/PM)
 assert.equal(computeStatus(new Date(2026, 0, 1, 8, 15), jsonClass), 'present');
 assert.equal(computeStatus(new Date(2026, 0, 1, 8, 16), jsonClass), 'late');
+assert.equal(computeStatus(new Date(2026, 0, 1, 13, 45), { ...ustp, startTime: '01:30 PM' }), 'present');
+assert.equal(computeStatus(new Date(2026, 0, 1, 13, 46), { ...ustp, startTime: '01:30 PM' }), 'late');
+assert.equal(computeStatus(new Date(2026, 0, 1, 0, 15), { ...ustp, startTime: '12:00 AM' }), 'present');
+assert.equal(computeStatus(new Date(2026, 0, 1, 12, 16), { ...ustp, startTime: '12:00 PM' }), 'late');
 assert.equal(computeStatus(new Date(2026, 0, 1, 14, 0), ustp), 'present');
 
 console.log('All USTP, person ID, classroom, product-rejection, and cutoff tests passed.');
