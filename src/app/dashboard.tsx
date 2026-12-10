@@ -33,8 +33,6 @@ export default function DashboardScreen() {
   const params = useLocalSearchParams<{
     studentName?: string;
     studentId?: string;
-    course?: string;
-    section?: string;
   }>();
 
   const dispatch = useDispatch<AppDispatch>();
@@ -45,8 +43,8 @@ export default function DashboardScreen() {
 
   const studentId = profile?.email || profile?.studentId || params.studentId || '';
   const currentName = profile?.studentName || params.studentName || 'User';
-  const currentCourse = profile?.course || params.course || '';
-  const currentSection = profile?.section || params.section || '';
+  const currentCourse = profile?.course || '';
+  const currentSection = profile?.section || '';
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState(currentName);
