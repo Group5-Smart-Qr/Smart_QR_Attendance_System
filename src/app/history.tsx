@@ -116,8 +116,8 @@ export default function HistoryScreen() {
         createAttendanceRequest({
           studentId: profile?.studentId || studentId || 'N/A',
           studentName: profile?.studentName || studentName || 'Student',
-          course: profile?.course || course || 'BS Information Technology',
-          section: profile?.section || section || 'IT-3A',
+          course: profile?.course || course || '—',
+          section: profile?.section || section || '—',
           subject: trimmedSubject,
           status: statusInput,
         })
