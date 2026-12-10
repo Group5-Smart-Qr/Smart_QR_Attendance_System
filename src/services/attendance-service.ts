@@ -8,7 +8,7 @@ function mapRecord(row: Record<string, unknown>): AttendanceRecord {
         studentId: String(row.student_id),
         course: String(row.course),
         section: String(row.section),
-        subject: String(row.subject),
+        subject: String(row.event ?? ''),
         status: row.status as AttendanceStatus,
         date: String(row.date),
         time: String(row.time),
@@ -52,7 +52,7 @@ export async function createAttendanceRecord(input: {
             student_name: input.studentName.trim(),
             course: input.course,
             section: input.section,
-            subject: (input.subject || 'CS101').trim(),
+            event: (input.subject || 'CS101').trim(),
             status: input.status,
             date: now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }),
             time: now.toLocaleTimeString('en-US', {
@@ -83,9 +83,13 @@ export async function updateAttendanceRecord(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('Not authenticated.');
 
+    const payload: Record<string, unknown> = {};
+    if (updates.subject !== undefined) payload.event = updates.subject;
+    if (updates.status !== undefined) payload.status = updates.status;
+
     const { data, error } = await supabase
         .from('attendance_records')
-        .update(updates)
+        .update(payload)
         .eq('id', id)
         .eq('user_id', user.id)
         .select()
