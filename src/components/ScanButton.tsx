@@ -22,7 +22,7 @@ export interface ScanButtonProps {
 export function ScanButton({
   onPress,
   title = 'Scan attendance QR',
-  subtitle = 'Point camera at classroom QR code',
+  subtitle = 'Scan a student or person ID QR code',
   disabled = false,
 }: ScanButtonProps) {
   return (
