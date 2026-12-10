@@ -5,12 +5,14 @@ export interface AuthState {
   profile: StudentProfile | null;
   loading: boolean;
   error: string | null;
+  registered: boolean;
 }
 
 const initialState: AuthState = {
   profile: null,
   loading: false,
   error: null,
+  registered: false,
 };
 
 const authSlice = createSlice({
@@ -20,6 +22,7 @@ const authSlice = createSlice({
     loginRequest: (state, _action: PayloadAction<{ email: string; password: string }>) => {
       state.loading = true;
       state.error = null;
+      state.registered = false;
     },
     loginSuccess: (state, action: PayloadAction<StudentProfile>) => {
       state.loading = false;
@@ -40,10 +43,11 @@ const authSlice = createSlice({
     ) => {
       state.loading = true;
       state.error = null;
+      state.registered = false;
     },
-    registerSuccess: (state, action: PayloadAction<StudentProfile>) => {
+    registerSuccess: (state) => {
       state.loading = false;
-      state.profile = action.payload;
+      state.registered = true;
     },
     registerFailure: (state, action: PayloadAction<string>) => {
       state.loading = false;
@@ -95,6 +99,9 @@ const authSlice = createSlice({
     clearAuthError: (state) => {
       state.error = null;
     },
+    clearRegistered: (state) => {
+      state.registered = false;
+    },
   },
 });
 
@@ -115,6 +122,7 @@ export const {
   logoutSuccess,
   logoutFailure,
   clearAuthError,
+  clearRegistered,
 } = authSlice.actions;
 
 export default authSlice.reducer;

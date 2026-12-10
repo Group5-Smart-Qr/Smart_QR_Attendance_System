@@ -63,6 +63,9 @@ export async function registerStudent(data: {
         return { success: false, error: dbError.message };
     }
 
+    // Sign out so newly registered users must explicitly log in instead of auto-signing in
+    await supabase.auth.signOut();
+
     return { success: true, profile: mapProfile(row) };
 }
 

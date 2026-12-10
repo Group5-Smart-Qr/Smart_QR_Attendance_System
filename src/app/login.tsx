@@ -4,7 +4,12 @@
 // Design: Hallmark Dose (Warm Morning Paper + Moulded Controls)
 // ============================================================
 
-import { clearAuthError, loginRequest, registerRequest } from '@/store/authSlice';
+import {
+  clearAuthError,
+  clearRegistered,
+  loginRequest,
+  registerRequest,
+} from '@/store/authSlice';
 import { AppDispatch, RootState } from '@/store/store';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -109,10 +114,11 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const dispatch = useDispatch<AppDispatch>();
-  const { profile, loading: isLoading, error: authError } = useSelector(
+  const dispatch = useDispatch<AppDispatch>();
+  const { profile, loading: isLoading, error: authError, registered } = useSelector(
     (state: RootState) => state.auth
   );
+  const activeMode = registered ? 'login' : mode;
   const [localError, setError] = useState('');
   const error = localError || authError || '';
   const [shakeAnim] = useState(() => new Animated.Value(0));
@@ -153,13 +159,14 @@ export default function LoginScreen() {
       shake();
       return;
     }
-    if (mode === 'register' && password !== confirmPassword) {
+    if (activeMode === 'register' && password !== confirmPassword) {
       setError('Passwords do not match.');
       shake();
       return;
     }
 
-    if (mode === 'login') {
+    if (activeMode === 'login') {
+      setMode('login');
       dispatch(
         loginRequest({
           email: trimmedEmail,
@@ -206,10 +213,10 @@ export default function LoginScreen() {
           {/* Left-Aligned Header */}
           <View style={styles.header}>
             <Text style={styles.headerTitle}>
-              {mode === 'login' ? 'Sign in' : 'Create account'}
+              {activeMode === 'login' ? 'Sign in' : 'Create account'}
             </Text>
             <Text style={styles.headerSubtitle}>
-              {mode === 'login'
+              {activeMode === 'login'
                 ? 'Use your email and password to open your attendance register.'
                 : 'Create an account with your email to begin scanning IDs.'}
             </Text>
@@ -220,19 +227,20 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={[
                 styles.segmentButton,
-                mode === 'login' && styles.segmentButtonActive,
+                activeMode === 'login' && styles.segmentButtonActive,
               ]}
               onPress={() => {
                 setMode('login');
                 setError('');
                 dispatch(clearAuthError());
+                dispatch(clearRegistered());
               }}
               activeOpacity={0.8}
             >
               <Text
                 style={[
                   styles.segmentText,
-                  mode === 'login' && styles.segmentTextActive,
+                  activeMode === 'login' && styles.segmentTextActive,
                 ]}
               >
                 Log in
@@ -242,19 +250,20 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={[
                 styles.segmentButton,
-                mode === 'register' && styles.segmentButtonActive,
+                activeMode === 'register' && styles.segmentButtonActive,
               ]}
               onPress={() => {
                 setMode('register');
                 setError('');
                 dispatch(clearAuthError());
+                dispatch(clearRegistered());
               }}
               activeOpacity={0.8}
             >
               <Text
                 style={[
                   styles.segmentText,
-                  mode === 'register' && styles.segmentTextActive,
+                  activeMode === 'register' && styles.segmentTextActive,
                 ]}
               >
                 Register
@@ -269,6 +278,15 @@ export default function LoginScreen() {
               { transform: [{ translateX: shakeAnim }] },
             ]}
           >
+            {registered ? (
+              <View style={styles.successBox}>
+                <Ionicons name="checkmark-circle-outline" size={16} color={Colors.present} />
+                <Text style={styles.successText}>
+                  Account created! Sign in with your email and password.
+                </Text>
+              </View>
+            ) : null}
+
             <InputField
               label="Email"
               icon="mail-outline"
@@ -278,7 +296,7 @@ export default function LoginScreen() {
               keyboardType="email-address"
             />
 
-            {mode === 'register' && (
+            {activeMode === 'register' && (
               <InputField
                 label="Full name (optional)"
                 icon="person-outline"
@@ -289,18 +307,18 @@ export default function LoginScreen() {
             )}
 
             <InputField
-              label={mode === 'login' ? 'Password' : 'Create password'}
+              label={activeMode === 'login' ? 'Password' : 'Create password'}
               icon="lock-closed-outline"
               value={password}
               onChangeText={setPassword}
-              placeholder={mode === 'login' ? 'Enter your password' : 'Create a secure password'}
+              placeholder={activeMode === 'login' ? 'Enter your password' : 'Create a secure password'}
               secureTextEntry={!showPassword}
               isPassword
               showPassword={showPassword}
               onTogglePassword={() => setShowPassword(!showPassword)}
             />
 
-            {mode === 'register' && (
+            {activeMode === 'register' && (
               <InputField
                 label="Confirm password"
                 icon="shield-checkmark-outline"
@@ -333,15 +351,15 @@ export default function LoginScreen() {
               <ActivityIndicator size="small" color={Colors.white} />
             ) : (
               <Ionicons
-                name={mode === 'login' ? 'arrow-forward-outline' : 'checkmark-outline'}
+                name={activeMode === 'login' ? 'arrow-forward-outline' : 'checkmark-outline'}
                 size={18}
                 color={Colors.white}
               />
             )}
             <Text style={styles.btnPrimaryText}>
               {isLoading
-                ? (mode === 'login' ? 'Signing in...' : 'Creating account...')
-                : (mode === 'login' ? 'Open dashboard' : 'Create account')}
+                ? (activeMode === 'login' ? 'Signing in...' : 'Creating account...')
+                : (activeMode === 'login' ? 'Open dashboard' : 'Create account')}
             </Text>
           </TouchableOpacity>
 
@@ -349,18 +367,19 @@ export default function LoginScreen() {
           <TouchableOpacity
             style={styles.switchModeLink}
             onPress={() => {
-              setMode(mode === 'login' ? 'register' : 'login');
+              setMode(activeMode === 'login' ? 'register' : 'login');
               setError('');
               dispatch(clearAuthError());
+              dispatch(clearRegistered());
             }}
             activeOpacity={0.7}
           >
             <Text style={styles.switchModeText}>
-              {mode === 'login'
+              {activeMode === 'login'
                 ? 'Need a student account? '
                 : 'Already registered? '}
               <Text style={styles.switchModeBold}>
-                {mode === 'login' ? 'Register' : 'Log in'}
+                {activeMode === 'login' ? 'Register' : 'Log in'}
               </Text>
             </Text>
           </TouchableOpacity>
@@ -498,6 +517,24 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     padding: Spacing.xs,
+  },
+
+  // Success
+  successBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.presentBg,
+    borderWidth: 1,
+    borderColor: Colors.present,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+  },
+  successText: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.sm,
+    color: Colors.present,
+    flex: 1,
   },
 
   // Error
