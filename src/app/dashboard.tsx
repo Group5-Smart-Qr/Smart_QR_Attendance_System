@@ -51,6 +51,9 @@ export default function DashboardScreen() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState(currentName);
 
+  const [eventName, setEventName] = useState('CS101');
+  const [eventStartTime, setEventStartTime] = useState('');
+
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const loggingOut = useRef(false);
 
@@ -120,6 +123,11 @@ export default function DashboardScreen() {
   }
 
   function handleScanPress() {
+    const trimmedTime = eventStartTime.trim();
+    if (trimmedTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(trimmedTime)) {
+      Alert.alert('Invalid Start Time', 'Enter 24-hour time as HH:MM (e.g. 08:00 or 13:30), or leave blank.');
+      return;
+    }
     router.push({
       pathname: '/scanner',
       params: {
@@ -127,6 +135,8 @@ export default function DashboardScreen() {
         studentId,
         course: currentCourse,
         section: currentSection,
+        eventName: eventName.trim() || 'CS101',
+        startTime: trimmedTime,
       },
     });
   }
@@ -198,6 +208,38 @@ export default function DashboardScreen() {
             <Ionicons name="time-outline" size={15} color={Colors.mintSoft} />
             <Text style={styles.clockTagText}>Local</Text>
           </View>
+        </View>
+
+        {/* Active Session / Event Setup */}
+        <View style={styles.sessionCard}>
+          <View style={styles.sessionRow}>
+            <View style={styles.sessionEventCol}>
+              <Text style={styles.sessionLabel}>Active event / class</Text>
+              <TextInput
+                style={styles.sessionInput}
+                value={eventName}
+                onChangeText={setEventName}
+                placeholder="e.g. CS101, BSIT Assembly"
+                placeholderTextColor={Colors.textMuted}
+              />
+            </View>
+
+            <View style={styles.sessionTimeCol}>
+              <Text style={styles.sessionLabel}>Start (HH:MM)</Text>
+              <TextInput
+                style={[styles.sessionInput, styles.sessionInputMono]}
+                value={eventStartTime}
+                onChangeText={setEventStartTime}
+                placeholder="08:00"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+              />
+            </View>
+          </View>
+          <Text style={styles.sessionHint}>
+            Optional start time sets a 15-minute Late cutoff for scanned IDs.
+          </Text>
         </View>
 
         {/* Primary Action: Scan QR */}
@@ -477,6 +519,54 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.mono,
     fontSize: FontSize.xs,
     color: Colors.mintSoft,
+  },
+
+  // Active Event / Session Card
+  sessionCard: {
+    backgroundColor: Colors.white,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    padding: Spacing.md,
+    gap: Spacing.xs,
+  },
+  sessionRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  sessionEventCol: {
+    flex: 1.5,
+    gap: 4,
+  },
+  sessionTimeCol: {
+    flex: 1,
+    gap: 4,
+  },
+  sessionLabel: {
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+  },
+  sessionInput: {
+    backgroundColor: Colors.beige,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.rule,
+    paddingHorizontal: Spacing.sm + 2,
+    height: 42,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: FontSize.sm,
+    color: Colors.textPrimary,
+  },
+  sessionInputMono: {
+    fontFamily: FontFamily.mono,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  sessionHint: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
   },
 
   // Section Headers
