@@ -18,20 +18,20 @@ export interface AuthResult {
 }
 
 function mapProfile(row: Record<string, unknown>): StudentProfile {
-    const email = String(row.student_id || '');
+    const email = String(row.email || '');
     return {
         id: String(row.id),
         email,
         studentId: email,
-        studentName: String(row.student_name),
-        course: String(row.course || ''),
-        section: String(row.section || ''),
+        studentName: String(row.full_name || ''),
+        course: '',
+        section: '',
         createdAt: String(row.created_at),
         updatedAt: String(row.updated_at),
     };
 }
 
-/** Register a new account (Auth + students table) */
+/** Register a new account (Auth + accounts table) */
 export async function registerStudent(data: {
     email: string;
     password: string;
@@ -48,13 +48,11 @@ export async function registerStudent(data: {
     }
 
     const { data: row, error: dbError } = await supabase
-        .from('students')
+        .from('accounts')
         .insert({
             id: authData.user.id,
-            student_id: normalizedEmail,
-            student_name: data.studentName.trim(),
-            course: '',
-            section: '',
+            email: normalizedEmail,
+            full_name: data.studentName.trim(),
         })
         .select()
         .single();
@@ -62,6 +60,9 @@ export async function registerStudent(data: {
     if (dbError) {
         return { success: false, error: dbError.message };
     }
+
+    // Sign out so newly registered users must explicitly log in instead of auto-signing in
+    await supabase.auth.signOut();
 
     return { success: true, profile: mapProfile(row) };
 }
@@ -81,25 +82,25 @@ export async function loginStudent(data: {
     }
 
     const { data: row, error: dbError } = await supabase
-        .from('students')
+        .from('accounts')
         .select('*')
         .eq('id', authData.user.id)
         .single();
 
     if (dbError || !row) {
-        return { success: false, error: dbError?.message || 'Student profile not found.' };
+        return { success: false, error: dbError?.message || 'Account profile not found.' };
     }
 
     return { success: true, profile: mapProfile(row) };
 }
 
-/** Get the currently logged-in student profile (or null) */
+/** Get the currently logged-in account profile (or null) */
 export async function getCurrentStudent(): Promise<StudentProfile | null> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
     const { data: row, error } = await supabase
-        .from('students')
+        .from('accounts')
         .select('*')
         .eq('id', user.id)
         .single();
@@ -108,7 +109,7 @@ export async function getCurrentStudent(): Promise<StudentProfile | null> {
     return mapProfile(row);
 }
 
-/** Update the logged-in student's profile */
+/** Update the logged-in account's profile */
 export async function updateStudentProfile(updates: {
     studentName?: string;
     course?: string;
@@ -118,12 +119,10 @@ export async function updateStudentProfile(updates: {
     if (!user) return { success: false, error: 'Not authenticated.' };
 
     const payload: Record<string, string> = {};
-    if (updates.studentName !== undefined) payload.student_name = updates.studentName.trim();
-    if (updates.course !== undefined) payload.course = updates.course;
-    if (updates.section !== undefined) payload.section = updates.section;
+    if (updates.studentName !== undefined) payload.full_name = updates.studentName.trim();
 
     const { data: row, error } = await supabase
-        .from('students')
+        .from('accounts')
         .update(payload)
         .eq('id', user.id)
         .select()

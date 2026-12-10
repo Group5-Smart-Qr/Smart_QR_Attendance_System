@@ -88,7 +88,7 @@ export default function AttendanceResultScreen() {
         <View style={styles.topBar}>
           <TouchableOpacity
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))}
             activeOpacity={0.7}
             accessibilityLabel="Go back"
           >
@@ -114,17 +114,7 @@ export default function AttendanceResultScreen() {
 
         <TouchableOpacity
           style={styles.doneBtn}
-          onPress={() =>
-            router.replace({
-              pathname: '/dashboard',
-              params: {
-                studentName: params.studentName,
-                studentId: params.studentId,
-                course: params.course,
-                section: params.section,
-              },
-            })
-          }
+          onPress={() => router.replace('/dashboard')}
           activeOpacity={0.85}
         >
           <Ionicons name="home-outline" size={19} color={Colors.white} />

@@ -46,11 +46,11 @@ function* handleLogin(action: ReturnType<typeof loginRequest>) {
 function* handleRegister(action: ReturnType<typeof registerRequest>) {
   try {
     const result: AuthResult = yield call(registerStudent, action.payload);
-    if (!result.success || !result.profile) {
+    if (!result.success) {
       yield put(registerFailure(result.error || 'Registration failed.'));
       return;
     }
-    yield put(registerSuccess(result.profile));
+    yield put(registerSuccess());
   } catch (err) {
     yield put(registerFailure(getErrorMessage(err)));
   }

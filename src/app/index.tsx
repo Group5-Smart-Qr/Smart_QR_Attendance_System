@@ -164,7 +164,7 @@ export default function WelcomeScreen() {
           <View style={styles.titleBlock}>
             <Text style={styles.title}>Smart QR{'\n'}Attendance</Text>
             <Text style={styles.tagline}>
-              Scan classroom QR codes to log and verify your attendance on the spot.
+              Scan student and person ID QR codes to log and verify attendance on the spot.
             </Text>
           </View>
 

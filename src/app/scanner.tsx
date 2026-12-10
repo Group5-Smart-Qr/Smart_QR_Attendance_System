@@ -38,11 +38,15 @@ export default function ScannerScreen() {
     studentId = '',
     course = '',
     section = '',
+    eventName = 'CS101',
+    startTime = '',
   } = useLocalSearchParams<{
     studentName?: string;
     studentId?: string;
     course?: string;
     section?: string;
+    eventName?: string;
+    startTime?: string;
   }>();
 
   const dispatch = useDispatch<AppDispatch>();
@@ -101,15 +105,21 @@ export default function ScannerScreen() {
         });
         return;
       }
-      setScannedInfo(parsed);
-
       const activeId = parsed.studentId || profile?.studentId || String(studentId || '');
       const activeName = parsed.studentName || profile?.studentName || String(studentName || 'Student');
       const activeCourse = parsed.course || profile?.course || String(course || '—');
       const activeSection = parsed.section || profile?.section || String(section || '—');
+      const sessionEvent = String(eventName || '').trim() || 'CS101';
+      const activeSubject = parsed.studentId ? sessionEvent : parsed.subject || sessionEvent;
+      const effectiveParsed: ParsedQR = {
+        ...parsed,
+        subject: activeSubject,
+        startTime: parsed.startTime || String(startTime || '').trim() || undefined,
+      };
+      setScannedInfo(effectiveParsed);
 
       const targetStudentId = activeId.trim();
-      const currentSubject = parsed.subject.trim().toLowerCase();
+      const currentSubject = activeSubject.trim().toLowerCase();
       const todayDate = new Date().toLocaleDateString('en-CA', {
         timeZone: 'Asia/Manila',
       });
@@ -129,14 +139,14 @@ export default function ScannerScreen() {
         setExistingDuplicate(duplicateFound);
         setShowDuplicate(true);
         setErrorMsg(
-          `Duplicate scan: "${parsed.subject}" was already recorded today at ${duplicateFound.time}.`
+          `Duplicate scan: "${activeSubject}" was already recorded today at ${duplicateFound.time}.`
         );
         isProcessingRef.current = false;
         return;
       }
 
       const now = new Date();
-      const status = computeStatus(now, parsed);
+      const status = computeStatus(now, effectiveParsed);
       const dateStr = now.toLocaleDateString('en-PH', {
         year: 'numeric',
         month: 'long',
@@ -155,7 +165,7 @@ export default function ScannerScreen() {
         studentId: activeId,
         course: activeCourse,
         section: activeSection,
-        subject: parsed.subject,
+        subject: activeSubject,
         status,
         date: dateStr,
         time: timeStr,
@@ -167,11 +177,11 @@ export default function ScannerScreen() {
           course: activeCourse,
           section: activeSection,
           status,
-          subject: parsed.subject,
+          subject: activeSubject,
         })
       );
     },
-    [profile, studentName, studentId, course, section, records, dispatch]
+    [profile, studentName, studentId, course, section, eventName, startTime, records, dispatch]
   );
 
   function resetScan() {
@@ -186,7 +196,11 @@ export default function ScannerScreen() {
   }
 
   function goToDashboard() {
-    router.back();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/dashboard');
+    }
   }
 
   function goToHistory() {
@@ -218,7 +232,8 @@ export default function ScannerScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Scan QR code</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
-            {String(studentName)} {studentId ? `(${String(studentId)})` : ''}
+            {String(eventName || 'CS101')}
+            {startTime ? ` · ${String(startTime)} cutoff` : ''}
           </Text>
         </View>
 
@@ -325,7 +340,7 @@ export default function ScannerScreen() {
             </View>
 
             <Text style={styles.duplicateNotice}>
-              Only one attendance record per subject is allowed each day.
+              Only one attendance record per event is allowed each day.
             </Text>
 
             <View style={styles.modalActions}>

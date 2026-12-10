@@ -67,6 +67,8 @@ export default function HistoryScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [subjectInput, setSubjectInput] = useState('');
+  const [studentNameInput, setStudentNameInput] = useState('');
+  const [studentIdInput, setStudentIdInput] = useState('');
   const [statusInput, setStatusInput] = useState<AttendanceStatus>('present');
   const [confirmAction, setConfirmAction] = useState<
     { type: 'delete'; record: AttendanceRecord } | { type: 'clear' } | null
@@ -85,6 +87,8 @@ export default function HistoryScreen() {
     dispatch(clearAttendanceError());
     setEditingRecord(null);
     setSubjectInput('');
+    setStudentNameInput('');
+    setStudentIdInput('');
     setStatusInput('present');
     setModalVisible(true);
   }
@@ -100,7 +104,7 @@ export default function HistoryScreen() {
   function handleSaveRecord() {
     const trimmedSubject = subjectInput.trim();
     if (!trimmedSubject) {
-      Alert.alert('Validation', 'Please enter a subject code or name.');
+      Alert.alert('Validation', 'Please enter an event or class name.');
       return;
     }
 
@@ -114,10 +118,10 @@ export default function HistoryScreen() {
     } else {
       dispatch(
         createAttendanceRequest({
-          studentId: profile?.studentId || studentId || 'N/A',
-          studentName: profile?.studentName || studentName || 'Student',
-          course: profile?.course || course || 'BS Information Technology',
-          section: profile?.section || section || 'IT-3A',
+          studentId: studentIdInput.trim() || profile?.studentId || studentId || 'N/A',
+          studentName: studentNameInput.trim() || profile?.studentName || studentName || 'Student',
+          course: profile?.course || course || '—',
+          section: profile?.section || section || '—',
           subject: trimmedSubject,
           status: statusInput,
         })
@@ -191,7 +195,7 @@ export default function HistoryScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.squareBtn}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard'))}
           activeOpacity={0.7}
           accessibilityLabel="Go back"
         >
@@ -277,7 +281,7 @@ export default function HistoryScreen() {
           <Text style={styles.emptyTitle}>No records found</Text>
           <Text style={styles.emptySubtitle}>
             {activeFilter === 'all'
-              ? 'You have not marked any attendance yet. Scan a classroom QR code or tap + to add one.'
+              ? 'No attendance recorded yet. Scan a student ID QR code or tap + to add one.'
               : `No attendance entries found with status "${activeFilter}".`}
           </Text>
         </View>
@@ -307,7 +311,7 @@ export default function HistoryScreen() {
               {editingRecord ? 'Edit Attendance' : 'Add Attendance'}
             </Text>
 
-            <Text style={styles.inputLabel}>Subject</Text>
+            <Text style={styles.inputLabel}>Event / Class</Text>
             <TextInput
               style={styles.input}
               value={subjectInput}
@@ -316,6 +320,28 @@ export default function HistoryScreen() {
               placeholderTextColor={Colors.textMuted}
               autoCapitalize="characters"
             />
+
+            {!editingRecord && (
+              <>
+                <Text style={styles.inputLabel}>Student name (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={studentNameInput}
+                  onChangeText={setStudentNameInput}
+                  placeholder="e.g. Juan Dela Cruz"
+                  placeholderTextColor={Colors.textMuted}
+                />
+
+                <Text style={styles.inputLabel}>Student ID (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={studentIdInput}
+                  onChangeText={setStudentIdInput}
+                  placeholder="e.g. 2024305424"
+                  placeholderTextColor={Colors.textMuted}
+                />
+              </>
+            )}
 
             <Text style={styles.inputLabel}>Status</Text>
             <View style={styles.statusRow}>
